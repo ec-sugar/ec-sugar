@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { visibleSettingsSections } from '../navigation.js';
+import { isShopOwner } from '../access.js';
 import { canInTenant } from '../tenants.js';
 import { PRESS_WIDE } from './ui/controlClasses.js';
 
@@ -11,7 +12,7 @@ import { PRESS_WIDE } from './ui/controlClasses.js';
 const props = defineProps({ tenant: { type: String, required: true } });
 
 const route = useRoute();
-const sections = computed(() => visibleSettingsSections((level) => canInTenant(props.tenant, level)));
+const sections = computed(() => visibleSettingsSections((level) => canInTenant(props.tenant, level), isShopOwner(props.tenant)));
 
 function itemClasses(current) {
     return [

@@ -27,10 +27,15 @@ export default defineConfig({
     },
     projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
     webServer: [{
-        // --no-reload: 渡した環境変数を PHP のサーバーへそのまま引き継ぐ（.env の値で上書きさせない）
         // 先にマイグレーションを流す: /up は中央の DB に流していないマイグレーションがあると 500 を返す（ADR 0043）。
         // サーバーは下ごしらえ（globalSetup の reset）より先に立ち、/up が 200 になるのを待つので、空の ec_e2e（CI）や古い ec_e2e のままだと待ちきれない
-        command: `php artisan migrate --force --no-interaction && php artisan serve --host=127.0.0.1 --port=${port} --no-reload`,
+        // PHP の組み込みのサーバーは artisan serve を通さず、public の中で直に立てる（artisan serve と同じ server.php）。
+        // Laravel 13.46 の artisan serve は、PHP_CLI_SERVER_WORKERS があると php -S を別のプロセスグループへ移す。
+        // Playwright は止めるときに webServer のプロセスグループを SIGKILL するので、artisan serve だけが死んで php -S が孤児で残り、
+        // その php -S が stderr のパイプを持ったままなので Playwright は終わりを待ち続けた（CI が 2 時間止まり、次の回は 8091 が使われたまま）。
+        // exec でシェルを php -S に置き換え、ワーカーも同じプロセスグループに置く。-q はリクエストごとのログを出さない
+        // 渡した環境変数は php -S へそのまま引き継がれる（.env の値で上書きされない。PHP のプロセスの環境が .env より先）
+        command: `php artisan migrate --force --no-interaction && cd public && exec php -S 127.0.0.1:${port} -q ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php`,
         url: `http://127.0.0.1:${port}/up`,
         // PHP の組み込みのサーバーを複数の処理で動かし、同時に走る場面のリクエストをさばく
         env: { ...serverEnv, PHP_CLI_SERVER_WORKERS: '4' },

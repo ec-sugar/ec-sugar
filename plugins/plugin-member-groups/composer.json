@@ -1,0 +1,49 @@
+{
+    "name": "ec-sugar/plugin-member-groups",
+    "description": "EC-SUGAR 公式の App: 会員グループ（法人・卸の会員のグループと、種類ごとの卸価格・グループだけの商品）",
+    "type": "library",
+    "version": "0.1.0",
+    "license": "AGPL-3.0-only",
+    "authors": [
+        {
+            "name": "Fivenine design"
+        }
+    ],
+    "require": {
+        "php": "^8.3"
+    },
+    "autoload": {
+        "psr-4": {
+            "EcSugar\\PluginMemberGroups\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "EcSugar\\PluginMemberGroups\\MemberGroupsServiceProvider"
+            ]
+        },
+        "ec-sugar": {
+            "type": "plugin",
+            "name": "member-groups",
+            "plugin_api": 1,
+            "core": "^1.0",
+            "category": "customers",
+            "settings": {
+                "wholesale_only": {
+                    "type": "toggle",
+                    "label": "卸の店にする（グループの会員にだけ価格を表示する）",
+                    "help": "オンにすると、グループの会員でない方（ログインしていない方も）には、商品の一覧と商品の画面は表示したまま、価格の代わりに下の案内を出し、カートに入れられないようにします。検索エンジンには商品が載り、価格は載りません。商品フィードには商品を出しません。この App を止めると、オンのままの間はどなたにも価格を表示しません。",
+                    "default": false
+                },
+                "price_notice": {
+                    "type": "text",
+                    "label": "価格の代わりに出す案内",
+                    "help": "卸の店で、グループの会員でない方に価格の代わりに出す一言です（40 文字まで）。空なら「会員さま限定の価格です」。",
+                    "pattern": "\\S(?:.{0,38}\\S)?",
+                    "max": 40
+                }
+            }
+        }
+    }
+}

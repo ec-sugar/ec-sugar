@@ -26,6 +26,7 @@
     --motion-zoom-duration: 0ms;
     --motion-reveal-duration: 0ms; /* スクロールで浮かぶ（rich だけ） */
     --motion-stagger: 0ms; /* 続けて浮かぶ間 */
+    --motion-page-duration: 200ms; /* ページの移り変わり（View Transitions。page-transition.css） */
 }
 
 /* rich＝しっかり: スクロールで商品の札が順に浮かぶ・写真のゆっくりした拡大まで。速さより落ち着きを優先し、跳ねさせない */
@@ -43,6 +44,7 @@
     --motion-zoom-duration: 2400ms;
     --motion-reveal-duration: 700ms;
     --motion-stagger: 80ms;
+    --motion-page-duration: 360ms;
 }
 
 @keyframes sugar-motion-intro {

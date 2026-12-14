@@ -213,7 +213,8 @@ final class PluginSettings
             throw new PluginNotInstalled;
         }
 
-        return $this->registry->get($plugin)->app()->settings;
+        // マニフェストの宣言に、通知を受ける App なら店への通知の種類ごとの切り替えを足したもの（ADR 0115）
+        return $this->registry->settingsOf($plugin);
     }
 
     /**

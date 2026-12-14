@@ -132,6 +132,9 @@ final class NavigationOnlyRoutesTest extends TestCase
         'POST p/lottery/{listingId}' => '',
         'GET p/lottery/{listingId}/confirm' => '',
         'POST p/lottery/{listingId}/place' => '',
+        // App「member-groups」（法人・卸のお申し込み。会社名などを出す・送る）
+        'GET p/member-groups/account' => '',
+        'POST p/member-groups/account' => '',
         // App「member-ranks」
         'GET p/member-ranks/account' => '',
         // App「newsletter」

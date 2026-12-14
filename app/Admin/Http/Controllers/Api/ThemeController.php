@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 /**
  * 管理画面の「デザイン」のテーマの画面（上に今のテーマの大きな札、下に入っているテーマの札の並び）が読むもの。
  *
- * - index（EnterTenant の後。閲覧の段階から）: 入っているテーマの札（名前・バージョン・見本の絵）と、この店が使っているテーマ、
+ * - index（EnterTenant の後。閲覧の段階から）: 入っているテーマの札（名前・バージョン・見本の絵・子テーマなら親・使えない理由）と、この店が使っているテーマ、
  *   テーマごとの中身の状態（公開した日時・公開していない変更があるか）。選び替えは …/shop-settings/theme、公開は …/pages/home/publish のまま
  * - screenshot（ログイン中の運営なら誰でも。店をまたがない、テーマのパッケージの中の静的な絵）: theme.json の screenshot を配る。
  *   ファイルは登録の時に theme.json と同じフォルダの中だけに絞ってあり、ここでは大きさと中身の頭の印（png・jpg・webp）を確かめてから返す
@@ -53,7 +53,11 @@ final class ThemeController
             'chosen' => is_string($chosen) && $this->themes->has($chosen) ? $chosen : null,
             'default' => $this->themes->active()->name,
             'active' => $this->themes->forTenant($tenant)->name,
-            'themes' => array_map(fn (string $name): array => $this->present($this->themes->get($name), $versions[$name] ?? null), $this->themes->names()),
+            // 使えるテーマの後に、使えない子テーマ（親が入っていない・親のバージョンが範囲の外など）を理由つきで。選べない
+            'themes' => [
+                ...array_map(fn (string $name): array => $this->present($this->themes->get($name), $versions[$name] ?? null), $this->themes->names()),
+                ...array_map(fn (ThemeDefinition $theme): array => $this->present($theme, $versions[$theme->name] ?? null), $this->themes->unavailable()),
+            ],
         ]);
     }
 
@@ -86,7 +90,12 @@ final class ThemeController
             'name' => $theme->name,
             'label' => $theme->label,
             'version' => $version,
-            'screenshot' => $theme->screenshot === null ? null : '/api/themes/'.$theme->name.'/screenshot?v='.self::stamp($theme->screenshot),
+            // 使えないテーマの絵は配らない（screenshot の経路は使えるテーマだけ）
+            'screenshot' => $theme->screenshot === null || $theme->unavailable !== null ? null : '/api/themes/'.$theme->name.'/screenshot?v='.self::stamp($theme->screenshot),
+            // 子テーマなら親テーマの名前
+            'parent' => $theme->parent?->theme,
+            // 使えない理由（使えるテーマは null）。管理画面は札に理由を出し、「このテーマにする」「試しに編集する」を出さない
+            'unavailable' => $theme->unavailable,
             // 中身のバージョン（まだ保存していなければ null。ショップにはテーマの見本の文と店の名前が出ている）
             'content' => $current === null ? null : [
                 'version_id' => $current->id,

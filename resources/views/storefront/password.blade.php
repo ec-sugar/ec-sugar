@@ -9,7 +9,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>準備中 — {{ $shop->name }}</title>
-    @vite([$theme->stylesheet, $storefrontScript])
+    @vite([...$theme->stylesheets(), $storefrontScript])
 </head>
 <body>
     <x-storefront::demo-banner />

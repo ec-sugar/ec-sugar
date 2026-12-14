@@ -6,7 +6,7 @@ import { serverEnv } from '../env.js';
 //   violations    全場面に自動で掛かる。CSP と Trusted Types の違反、スクリプトのエラーが 1 件でもあれば落とす
 //   authenticator Chrome の仮想の認証器（パスキー）。add() で 2 つ目を足せる
 //   operator      新しい運営をパスキーで登録してログインした状態（パスキーの画面にいる）
-//   staff         staff(tenant, level) で、その店だけの段階のスタッフとして登録してログインする
+//   staff         staff(tenant, level) で、その店だけの段階のスタッフとして登録してログインする（level に owner〔店のオーナー〕、{ shop: true } で店の人。ADR 0116）
 //   makeTenant    新しいテナントを作る（商品・HTML 入りの名前・取引・テーマを選べる）
 
 // tests/e2e/fixtures.php を呼ぶ。最後の行の JSON を返し、失敗したら出力を見せて止める
@@ -72,11 +72,12 @@ export const test = base.extend({
         await use(operator);
     },
 
-    // その店だけの段階（read・operate・money）を与えたスタッフをパスキーで登録してログインする（operator と一緒には使わない）
+    // その店だけの段階（read・operate・money・owner）を与えたスタッフをパスキーで登録してログインする（operator と一緒には使わない）。
+    // { shop: true } なら運営でなく店の人（ADR 0116。運営全体の画面には届かない）
     staff: async ({ page, authenticator }, use) => {
         void authenticator;
-        await use(async (tenant, level) => {
-            const staff = runFixture('operator', `--grant=${tenant.id}:${level}`);
+        await use(async (tenant, level, { shop = false } = {}) => {
+            const staff = runFixture('operator', `--grant=${tenant.id}:${level}`, ...(shop ? ['--shop'] : []));
             await enrollThroughWizard(page, staff.enrollUrl);
 
             return staff;

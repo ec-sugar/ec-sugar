@@ -1,0 +1,35 @@
+/*
+ * ページの移り変わり（ブラウザの View Transitions の、別の文書をまたぐ形。ADR 0028 の 4）。
+ *
+ * - この CSS は、核の部品 <x-storefront::page-transition /> がふつうの画面にだけ読む（App\Storefront\View\PageTransition）。
+ *   移り変わりは前と次の画面の両方がこれを読んだ時だけ起きるので、個人情報の画面（注文の入力・確認・受け付け・ご注文の確認・マイページ）へ
+ *   入る時も出る時も、ふつうに移る。強さ none のテーマとプレビューも読まない
+ * - 動きを減らす設定では、すべて no-preference の中なので何も起きない。View Transitions の無いブラウザは @view-transition を知らないので、ふつうに移る
+ * - 動きは画面全体の薄い入れ替わり（opacity だけ）。長さは motion.css の --motion-page-duration（控えめ 0.2 秒・しっかり 0.36 秒）
+ * - しっかり（rich）のテーマだけ、一覧の札の写真から商品の画面の 1 枚目の写真へつながる。名前（view-transition-name）は、
+ *   商品の画面の 1 枚目の写真にはここで付け、一覧の押した札の写真には motion.js が移る直前（pageswap）に CSSOM で付ける（style 属性の文字は使わない）
+ */
+
+@media (prefers-reduced-motion: no-preference) {
+    @view-transition {
+        navigation: auto;
+    }
+
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+        animation-duration: var(--motion-page-duration, 200ms);
+        animation-timing-function: var(--motion-ease, ease-out);
+    }
+
+    /* 商品の画面の 1 枚目の写真（写真のスライダーの先頭。1 ページに 1 つ）。前の画面に同じ名前の写真が無ければ、薄く出るだけ */
+    :root[data-motion="rich"] [data-photo-slider] [data-photo-slider-slide]:first-child img {
+        view-transition-name: sugar-product-photo;
+    }
+
+    ::view-transition-group(sugar-product-photo),
+    ::view-transition-old(sugar-product-photo),
+    ::view-transition-new(sugar-product-photo) {
+        animation-duration: var(--motion-page-duration, 360ms);
+        animation-timing-function: var(--motion-ease, ease-out);
+    }
+}

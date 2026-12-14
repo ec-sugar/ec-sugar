@@ -7,6 +7,7 @@ namespace Tests\Feature\Storefront;
 use App\Core\Media\Services\ShopMediaService;
 use App\Core\Theme\Services\ThemeContentService;
 use App\Core\Theme\ThemeRegistry;
+use App\Storefront\View\StorefrontView;
 use Dom\Element;
 use Dom\HTMLDocument;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
@@ -50,12 +51,17 @@ final class BotanicaThemeTest extends TestCase
         $theme = app(ThemeRegistry::class)->get('botanica');
         $this->assertSame(2, $theme->themeApi);
         $this->assertSame('plugins/theme-botanica/resources/css/theme.css', $theme->stylesheet);
-        $this->assertSame(['announcement', 'hero', 'looks', 'categories', 'new_arrivals', 'seasonal', 'favorites', 'promises'], array_keys($theme->schema()->sections));
+        $this->assertSame(['announcement', 'header', 'hero', 'looks', 'categories', 'new_arrivals', 'seasonal', 'favorites', 'promises'], array_keys($theme->schema()->sections));
         // 並びの形（ADR 0039 区切り 4）: トップの最初の並びは今までのトップと同じ順
-        $this->assertSame(['announcement', 'hero', 'looks', 'categories', 'new_arrivals', 'seasonal', 'favorites', 'promises'], array_column($theme->schema()->page('home')->default ?? [], 'type'));
+        $this->assertSame(['announcement', 'header', 'hero', 'looks', 'categories', 'new_arrivals', 'seasonal', 'favorites', 'promises'], array_column($theme->schema()->page('home')->default ?? [], 'type'));
         $this->assertFalse($theme->schema()->page('home')?->fixed);
-        foreach (['layout', 'home', 'page', 'products', 'product', 'cart', 'checkout', 'checkout-confirm', 'checkout-complete', 'order-lookup', 'order', 'legal', 'error'] as $page) {
+        foreach (['layout', 'home', 'page', 'products', 'product', 'error'] as $page) {
             $this->assertTrue(view()->exists($theme->view($page)), $page);
+        }
+        // 購入まわりは核の画面で描く（写しを持たない。ADR 0028 の 4）
+        foreach (['cart', 'checkout', 'checkout-confirm', 'checkout-complete', 'order-lookup', 'order', 'legal'] as $page) {
+            $this->assertFalse(view()->exists($theme->view($page)), $page);
+            $this->assertSame("storefront.{$page}", StorefrontView::viewFor($theme, $page), $page);
         }
     }
 

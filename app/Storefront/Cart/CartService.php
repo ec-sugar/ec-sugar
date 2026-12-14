@@ -262,7 +262,7 @@ final class CartService
     /**
      * カートの行を今の商品・在庫・オプションで照らし直した形と、今買える行の小計・点数
      *
-     * @return array{0: list<array{card: ListingCard|null, title: string, quantity: int, maxQuantity: int, lineTotal: int, lineTotalLabel: string, purchasable: bool, notice: string|null, listingId: string, lineId: string, taxRateBp: int, digital?: bool, inPerson?: bool}>, 1: int, 2: int, 3: int}
+     * @return array{0: list<array{card: ListingCard|null, title: string, quantity: int, maxQuantity: int, lineTotal: int, lineTotalLabel: string, purchasable: bool, notice: string|null, listingId: string, lineId: string, taxRateBp: int, digital?: bool, inPerson?: bool, memberPriced?: bool, variantId?: string}>, 1: int, 2: int, 3: int}
      */
     private function lineViews(Cart $cart): array
     {
@@ -285,13 +285,15 @@ final class CartService
         // 役務（設置の代行など）は、ほかの種類の品と同じ注文に入れない（受渡の済ませ方が違う）。混ざっていたら役務の行を止める
         $known = array_intersect_key($listings, array_flip($lines->pluck('variant_id')->all()));
         $servicesMixed = in_array(true, array_column($known, 'inPerson'), true) && in_array(false, array_column($known, 'inPerson'), true);
+        // 値段を隠す相手（店まるごと卸の店。ADR 0114）には、どの行も売らない。行は販売の終わりでなく、店の案内の文で止める
+        $hiddenNotice = $lines->isNotEmpty() && $this->catalog->hidesPrices() ? $this->catalog->hiddenPriceRefusal() : null;
 
         foreach ($lines as $line) {
             $listing = $listings[$line->variant_id] ?? null;
 
             if ($listing === null) {
-                $views[] = ['card' => null, 'title' => '販売を終了した商品', 'quantity' => $line->quantity, 'maxQuantity' => 0, 'lineTotal' => 0,
-                    'lineTotalLabel' => Money::format(0), 'purchasable' => false, 'notice' => 'この商品は販売を終了しました。カートから削除してください。', 'listingId' => $line->listing_id, 'lineId' => $line->id,
+                $views[] = ['card' => null, 'title' => $hiddenNotice === null ? '販売を終了した商品' : 'お取引のある会員さま向けの商品', 'quantity' => $line->quantity, 'maxQuantity' => 0, 'lineTotal' => 0,
+                    'lineTotalLabel' => Money::format(0), 'purchasable' => false, 'notice' => $hiddenNotice ?? 'この商品は販売を終了しました。カートから削除してください。', 'listingId' => $line->listing_id, 'lineId' => $line->id,
                     'taxRateBp' => TaxClass::Standard->rateBp()];
 
                 continue;
@@ -348,7 +350,9 @@ final class CartService
             $title = $addons === null || $addons->isEmpty() ? $card->title : $card->title.'／'.$addons->summary();
             $views[] = ['card' => $card, 'title' => $title, 'quantity' => $line->quantity, 'maxQuantity' => min($max, $available),
                 'lineTotal' => $lineTotal, 'lineTotalLabel' => Money::format($lineTotal, $card->currency), 'purchasable' => $purchasable, 'notice' => $notice, 'listingId' => $line->listing_id, 'lineId' => $line->id,
-                'taxRateBp' => $card->taxRateBp, 'rateParts' => $rateParts, 'digital' => $listing['digital'], 'inPerson' => $listing['inPerson']];
+                'taxRateBp' => $card->taxRateBp, 'rateParts' => $rateParts, 'digital' => $listing['digital'], 'inPerson' => $listing['inPerson'],
+                // 会員の値段の行（ADR 0114。値引きを重ねない）と種類（注文の確定が値引きを明細へ割り振る）
+                'memberPriced' => $listing['memberPriced'], 'variantId' => $line->variant_id];
 
             if ($purchasable) {
                 $subtotal += $lineTotal;
@@ -421,7 +425,7 @@ final class CartService
     /**
      * 送料を決める品の形（ADR 0064）: 今買える行ごとに、値引き（クーポン・自動の割引）を対象の行へ金額の割合で割り振った後の額（ADR 0054 の 7 と同じ割り振り）
      *
-     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int}>  $lines  今買える行（couponLines の形）
+     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int, fixed?: bool}>  $lines  今買える行（couponLines の形）
      * @param  list<string>  $eligible  値引きの対象の行
      * @param  list<string>  $digital  送らない品の行（値引きの割り振りには入れ、送料の便からは外す）
      * @return list<array{key: string, listingId: string, amount: int}>
@@ -476,17 +480,18 @@ final class CartService
     }
 
     /**
-     * 今買える行の形（値引きを照らす・注文で割り振る。quantity はまとめ買いの数の条件に使う）
+     * 今買える行の形（値引きを照らす・注文で割り振る。quantity はまとめ買いの数の条件に使う）。
+     * 会員の値段の行（ADR 0114）は fixed にする（送料と合計には数え、値引きの対象には入れない）
      *
-     * @param  list<array{purchasable: bool, lineId: string, listingId: string, lineTotal: int, quantity: int}>  $views
-     * @return list<array{key: string, listingId: string, amount: int, quantity: int}>
+     * @param  list<array{purchasable: bool, lineId: string, listingId: string, lineTotal: int, quantity: int, memberPriced?: bool}>  $views
+     * @return list<array{key: string, listingId: string, amount: int, quantity: int, fixed: bool}>
      */
     public static function couponLines(array $views): array
     {
         $lines = [];
         foreach ($views as $view) {
             if ($view['purchasable']) {
-                $lines[] = ['key' => $view['lineId'], 'listingId' => $view['listingId'], 'amount' => $view['lineTotal'], 'quantity' => $view['quantity']];
+                $lines[] = ['key' => $view['lineId'], 'listingId' => $view['listingId'], 'amount' => $view['lineTotal'], 'quantity' => $view['quantity'], 'fixed' => $view['memberPriced'] ?? false];
             }
         }
 
@@ -498,7 +503,7 @@ final class CartService
      * 会員だけの割引はログインした会員にだけ。1 人の回数は discountAccounts() の台帳で数える
      *
      * @param  list<array{key: string, listingId: string, amount: int, quantity: int}>  $lines
-     * @param  \Closure(list<array{key: string, listingId: string, amount: int, quantity?: int}>, int, list<string>, bool): int  $totalOf  その値引きを効かせた時の最終の合計（送料を含む）
+     * @param  \Closure(list<array{key: string, listingId: string, amount: int, quantity?: int, fixed?: bool}>, int, list<string>, bool): int  $totalOf  その値引きを効かせた時の最終の合計（送料を含む）
      */
     private function chooseDiscount(Cart $cart, array $lines, ?string $buyerEmail, \Closure $totalOf): DiscountChoice
     {
@@ -554,7 +559,8 @@ final class CartService
             $listing = $this->catalog->purchasableVariants([$variantId])[$variantId] ?? null;
 
             if ($listing === null) {
-                throw new CartException('この商品は現在カートに入れられません。');
+                // 値段を隠す相手（店まるごと卸の店。ADR 0114）には、店の案内の文で断る
+                throw new CartException($this->catalog->hidesPrices() ? $this->catalog->hiddenPriceRefusal() : 'この商品は現在カートに入れられません。');
             }
 
             // App の 1 品の注文の画面だけで買う種類（チケットなど）

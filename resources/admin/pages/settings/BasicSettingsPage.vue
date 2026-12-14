@@ -1,11 +1,11 @@
 <script setup>
 import { computed, ref, toRef, watch } from 'vue';
+import { isShopOwner } from '../../access.js';
 import { api, describe } from '../../api.js';
 import { ConfirmationCancelled, withConfirmation } from '../../confirmation.js';
 import { errorsOf, firstError } from '../../format.js';
 import { crumbsFor, titleOf } from '../../navigation.js';
 import { helpLink } from '../../help/index.js';
-import { session } from '../../session.js';
 import { useShopSettingsSection } from '../../shopSettings.js';
 import { rememberTenant, storefrontUrl, tenantName } from '../../tenants.js';
 import AppButton from '../../components/ui/AppButton.vue';
@@ -65,9 +65,9 @@ async function savePassword(value) {
     }
 }
 
-// ショップの名前を変える。オーナーだけ・パスキーでもう一度確認してから（守るのはサーバー。ここは欄の出し分けだけ）。
-// 変えたら店の切り替えとメニューの名前もすぐ新しくする
-const isOwner = computed(() => session.operator?.role === 'owner');
+// ショップの名前を変える。この店の店のオーナーだけ（ADR 0116。運営のオーナーも）・パスキーでもう一度確認してから
+// （守るのはサーバーの RequireShopOwner。ここは欄の出し分けだけ）。変えたら店の切り替えとメニューの名前もすぐ新しくする
+const isOwner = computed(() => isShopOwner(props.tenant));
 // 欄の初めの値は今の名前（店の一覧を読み終えた後・別の店へ移った時も合わせる）
 const name = ref(tenantName(props.tenant));
 watch(() => tenantName(props.tenant), (value) => {
@@ -101,7 +101,7 @@ async function saveName() {
 }
 
 const crumbs = computed(() => crumbsFor('settings-basic', props.tenant, tenantName(props.tenant)));
-// ショップの名前と URL（名前はオーナーが下の欄で変えられる。URL は店を作るときに決める）
+// ショップの名前と URL（名前は店のオーナーが下の欄で変えられる。URL は店を作るときに決める）
 const shop = computed(() => [
     { label: 'ショップの名前', value: tenantName(props.tenant) },
     { label: 'ショップの URL', value: storefrontUrl(props.tenant), mono: true },

@@ -167,7 +167,7 @@ final class ThemeTest extends TestCase
         $this->assertStringContainsString("from 'motion/mini'", $motion);
         $this->assertStringContainsString('prefers-reduced-motion: reduce', $motion);
 
-        foreach (['cart.js', 'variants.js', 'addons.js'] as $part) {
+        foreach (['cart.js', 'variants.js', 'addons.js', 'photo-slider.js'] as $part) {
             $this->assertStringContainsString("from './motion.js'", (string) file_get_contents(resource_path("storefront/{$part}")), $part);
         }
     }
@@ -190,9 +190,12 @@ final class ThemeTest extends TestCase
             ['default' => 'default', 'kinari' => 'kinari', 'fashion' => 'fashion', 'botanica' => 'botanica'],
         ));
 
-        foreach (glob(base_path('plugins/theme-*/resources/views/checkout*.blade.php')) ?: [] as $page) {
+        // 個人情報を入れる・確かめる画面（核の画面と、テーマが上書きする画面）には動きの印を付けない
+        foreach ([...$this->pageFiles('checkout'), ...$this->pageFiles('checkout-confirm'), ...$this->pageFiles('checkout-complete')] as $page) {
             $this->assertStringNotContainsString('data-motion-', (string) file_get_contents($page), $page);
         }
+        $purchase = (string) preg_replace('#/\*.*?\*/#s', '', (string) file_get_contents(resource_path('storefront/purchase.css')));
+        $this->assertDoesNotMatchRegularExpression('/\b(animation|transition)\b/', $purchase, '購入まわりの核の CSS に動きがある');
 
         $css = (string) file_get_contents(resource_path('storefront/motion.css'));
         $this->assertStringContainsString("import './motion.css';", (string) file_get_contents(resource_path('storefront/motion.js')));
@@ -215,6 +218,20 @@ final class ThemeTest extends TestCase
                 }
             }
         }
+    }
+
+    /**
+     * 画面のファイル: 核の既定の画面（購入まわり）があればそれと、公式テーマが持つ同じ名前の画面（上書き）。
+     * 1 つも無ければ落とす（名前や場所が変わって確かめが空振りしないように）
+     *
+     * @return list<string>
+     */
+    private function pageFiles(string $view): array
+    {
+        $files = [...glob(resource_path("views/storefront/{$view}.blade.php")) ?: [], ...glob(base_path("plugins/theme-*/resources/views/{$view}.blade.php")) ?: []];
+        $this->assertNotSame([], $files, "{$view} の画面が見つからない");
+
+        return $files;
     }
 
     /**
@@ -294,12 +311,12 @@ final class ThemeTest extends TestCase
             $this->assertGreaterThan(strrpos($source, '</a>'), strpos($source, '<x-storefront::card-options'), "{$file}: 札のボタンが札のリンクの中にある");
         }
 
-        // 確かめの画面とご注文の確認は、税率ごとの内訳を核の部品で出す（ADR 0063）
-        foreach (glob(base_path('plugins/theme-*/resources/views/checkout-confirm.blade.php')) ?: [] as $file) {
+        // 確かめの画面とご注文の確認は、税率ごとの内訳を核の部品で出す（ADR 0063。核の画面と、テーマが上書きする画面のどちらも）
+        foreach ($this->pageFiles('checkout-confirm') as $file) {
             $this->assertStringContainsString('<x-storefront::tax-breakdown :taxes="$order->cart->taxBreakdown()"', (string) file_get_contents($file), $file);
         }
 
-        foreach (glob(base_path('plugins/theme-*/resources/views/order.blade.php')) ?: [] as $file) {
+        foreach ($this->pageFiles('order') as $file) {
             $this->assertStringContainsString('<x-storefront::tax-breakdown :taxes="$order->taxes"', (string) file_get_contents($file), $file);
         }
 
@@ -311,7 +328,7 @@ final class ThemeTest extends TestCase
             'product' => ['<x-storefront::product-points :points="$productPoints ?? null"'],
             'order' => ['<x-storefront::order-points :points="$order->points"'],
         ] as $view => $needles) {
-            foreach (glob(base_path("plugins/theme-*/resources/views/{$view}.blade.php")) ?: [] as $file) {
+            foreach ($this->pageFiles($view) as $file) {
                 foreach ($needles as $needle) {
                     $this->assertStringContainsString($needle, (string) file_get_contents($file), $file);
                 }
@@ -324,7 +341,7 @@ final class ThemeTest extends TestCase
             'checkout-confirm' => ['<x-storefront::gift-card-used :cart="$order->cart"'],
             'order' => ['<x-storefront::order-gift-card :gift-card="$order->giftCard"'],
         ] as $view => $needles) {
-            foreach (glob(base_path("plugins/theme-*/resources/views/{$view}.blade.php")) ?: [] as $file) {
+            foreach ($this->pageFiles($view) as $file) {
                 foreach ($needles as $needle) {
                     $this->assertStringContainsString($needle, (string) file_get_contents($file), $file);
                 }
@@ -336,7 +353,7 @@ final class ThemeTest extends TestCase
             'checkout' => ['<x-storefront::charge-fields :form="$form"'],
             'checkout-confirm' => ['<x-storefront::charges-used :cart="$order->cart"', '<x-storefront::charges-summary :items="$order->charges"'],
         ] as $view => $needles) {
-            foreach (glob(base_path("plugins/theme-*/resources/views/{$view}.blade.php")) ?: [] as $file) {
+            foreach ($this->pageFiles($view) as $file) {
                 foreach ($needles as $needle) {
                     $this->assertStringContainsString($needle, (string) file_get_contents($file), $file);
                 }

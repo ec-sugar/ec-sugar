@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { api, ApiError, describe } from '../api.js';
+import { takeEnrollmentToken } from '../enrollment.js';
 import { createPasskey, passkeyEnvironment, passkeysSupported } from '../webauthn.js';
 import { session, signedIn } from '../session.js';
 import AppButton from '../components/ui/AppButton.vue';
@@ -88,13 +89,14 @@ const heading = computed(() => (operator.value ? `ようこそ、${operator.valu
 const blocked = computed(() => checks.value.some((check) => !check.ok && !check.optional));
 
 // 登録トークンは URL の断片（#）で届く。この画面を開いたまま別のリンクを開くと、ページは読み込み直されず
-// 断片だけが変わるので、断片の変化を見張る。読んだらすぐ URL と履歴から消す（消したことによる変化は無視する）
+// 断片だけが変わるので、断片の変化を見張る。読んだらすぐ URL と履歴から消す（消したことによる変化は無視する）。
+// 招待を受けた画面（/invite）から来たときは、トークンは URL でなくメモリの中で渡される（enrollment.js）
 let started = false;
 
 watch(() => route.hash, (hash) => {
     if (hash.length > 1 || !started) {
         started = true;
-        begin(hash.slice(1));
+        begin(hash.length > 1 ? hash.slice(1) : (takeEnrollmentToken() ?? ''));
     }
 }, { immediate: true });
 

@@ -133,13 +133,16 @@ final readonly class SectionResolver
             ? ["storefront.sections.{$type}.{$pattern}", "storefront.sections.{$type}"]
             : ["{$app->viewNamespace()}::sections.{$type}.{$pattern}", "{$app->viewNamespace()}::sections.{$type}"];
 
-        foreach ([$theme->view("sections.{$type}.{$pattern}"), $theme->view("sections.{$type}"), ...$names] as $name) {
-            if (view()->exists($name)) {
-                return $name;
+        // 子テーマは子 → 親の順に探す（ThemeViews。描く時も同じ重ねの中なので、見つけた名前で同じ部品が描かれる）
+        return ThemeViews::within($theme, static function () use ($theme, $type, $pattern, $names): ?string {
+            foreach ([$theme->view("sections.{$type}.{$pattern}"), $theme->view("sections.{$type}"), ...$names] as $name) {
+                if (view()->exists($name)) {
+                    return $name;
+                }
             }
-        }
 
-        return null;
+            return null;
+        });
     }
 
     /**

@@ -26,7 +26,8 @@ test('ページを作って区画を足し、公開するとショップで見�
     // 中身を作る（ページの編集の画面へ。既定のテーマの雛形の最初の並びは、核の汎用の区画「見出しと文」）
     await row.getByTestId('edit-page-content').click();
     await expect(page.getByRole('heading', { name: '私たちについての編集' })).toBeVisible();
-    const rows = page.getByTestId('section-row');
+    // 本文の一覧（上と下の「全部の画面」の枠のお知らせバナー・フッターは数えない）
+    const rows = page.getByTestId('section-list').getByTestId('section-row');
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toHaveAttribute('data-section-type', 'basic_text');
     await page.getByTestId('field-0-heading').fill('店の歩み');

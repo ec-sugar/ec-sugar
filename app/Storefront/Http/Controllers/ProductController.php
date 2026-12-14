@@ -86,13 +86,19 @@ final class ProductController
         // 会員には特典の上乗せ（ADR 0079）を足した率で、ゲストの「会員なら」は店の率で
         $rate = $isMember ? app(PointSettings::class)->rateBpFor($member->account->id) : app(PointSettings::class)->activeRateBp();
 
+        // 値段を隠す相手（店まるごと卸の店。ADR 0114）には、値段から出すポイント・割引の名前・App の買い方の入り口を出さない（入り口の先でも断る）。
+        // 値段とカートのボタンの代わりに、テーマは核の部品 <x-storefront::price-gate :product="$product" /> で案内を置く
+        $priceHidden = $product->card->priceHidden;
+
         return $this->view->render('product', [
-            'productPoints' => $rate > 0 ? ['member' => $isMember, 'points' => PointService::earnFor($product->card->price, $rate)] : null,
+            'productPoints' => $rate > 0 && ! $priceHidden ? ['member' => $isMember, 'points' => PointService::earnFor($product->card->price, $rate)] : null,
             'productAge' => $productAge,
             'product' => $product,
-            'purchaseOptions' => app(PurchaseOptions::class)->forListing($listingId),
+            'purchaseOptions' => $priceHidden ? [] : app(PurchaseOptions::class)->forListing($listingId),
             'productPanels' => app(ProductPanels::class)->forListing($listingId),
-            'productDiscounts' => app(AutomaticDiscounts::class)->forListing($product->card->id, $member instanceof Member && $member->belongsHere() ? $member->account->id : null),
+            // 全部の種類が会員の値段（卸価格。ADR 0114）の商品には値引きが重ならないので、割引の名前を出さない
+            'productDiscounts' => $priceHidden || $this->catalog->memberPricedOnly($product->card->id) ? []
+                : app(AutomaticDiscounts::class)->forListing($product->card->id, $member instanceof Member && $member->belongsHere() ? $member->account->id : null),
         ]);
     }
 
@@ -126,7 +132,7 @@ final class ProductController
     private function list(Request $request, ?Category $category, string $baseUrl): Response
     {
         // 並べ替えの選択肢と絞り込み（App「並び順と絞り込み」を使う店だけ増える）。知らない値はここで落ちる
-        $filters = CatalogFilters::from($request, app(CatalogBrowse::class));
+        $filters = CatalogFilters::from($request, app(CatalogBrowse::class), $this->catalog->hidesPrices());
         $sort = $request->query('sort');
         $sort = is_string($sort) && array_key_exists($sort, $filters->sorts()) ? $sort : $filters->defaultSort();
         $page = $request->query('page');

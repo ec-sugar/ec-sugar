@@ -32,11 +32,14 @@ final readonly class ProductVariant
         public int $maxQuantity,
         public ?ListingPhoto $photo = null,
         public ?string $preorder = null,
+        // 値段を隠す相手（店まるごと卸の店。ADR 0114）: 額は 0 で、priceLabel() は案内の文
+        public bool $priceHidden = false,
+        public ?string $priceNotice = null,
     ) {}
 
     public function priceLabel(): string
     {
-        return Money::format($this->price, $this->currency);
+        return $this->priceHidden ? (string) $this->priceNotice : Money::format($this->price, $this->currency);
     }
 
     public function soldOut(): bool

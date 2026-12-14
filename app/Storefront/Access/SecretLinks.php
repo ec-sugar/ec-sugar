@@ -25,15 +25,6 @@ final class SecretLinks
     public const int MAX_DAYS = 31;
 
     /**
-     * 店の ID を入れずに作っていた頃の署名を受ける経路（前に送ったメールのリンク。期限は 30 日）。
-     * 2026-12-08 より後（前に送ったリンクが切れた後）は消す
-     */
-    private const array WITHOUT_SHOP_UNTIL = [
-        'storefront.orders.show' => '2026-12-08',
-        'storefront.plugin.gift.order' => '2026-12-08',
-    ];
-
-    /**
      * 署名つきの道筋（パスと問い合わせ。頭のドメインは付けない）。店の文脈の中で呼ぶ
      *
      * @param  string  $route  経路の名前（秘密の道筋の宣言を持つもの。名前は文字で書く。テストが名前を集めて宣言を確かめる）
@@ -78,13 +69,8 @@ final class SecretLinks
             return false;
         }
 
+        // 店の ID の無い前の形の署名（ご注文の確認と贈り物の注文。期限 30 日）は 2026-12-08 まで受けていた。今はどの経路でも通さない
         $shop = $request->query('shop');
-
-        if ($shop === null) {
-            $until = self::WITHOUT_SHOP_UNTIL[(string) $request->route()?->getName()] ?? null;
-
-            return $until !== null && Carbon::now()->lt(Carbon::parse($until));
-        }
 
         return is_string($shop) && hash_equals((string) tenant()?->getTenantKey(), $shop);
     }

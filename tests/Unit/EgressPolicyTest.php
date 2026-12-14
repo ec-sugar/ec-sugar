@@ -22,7 +22,7 @@ final class EgressPolicyTest extends TestCase
         $list = Policy::parseList((string) file_get_contents(dirname(__DIR__, 2).'/docker/egress/allow.txt'), $skipped);
 
         // アプリが外へ出る所（app/・plugins/ の Http と Stripe の部品）。足したら allow.txt にも足す
-        $this->assertSame(['api.stripe.com', 'api.line.me', 'hooks.slack.com', 'zipcloud.ibsnet.co.jp', 'unsplash.com', 'images.unsplash.com'], $list);
+        $this->assertSame(['api.stripe.com', 'api.line.me', 'hooks.slack.com', 'challenges.cloudflare.com', 'zipcloud.ibsnet.co.jp', 'unsplash.com', 'images.unsplash.com'], $list);
         $this->assertSame([], $skipped, 'コメントの日本語を項目と取り違えない（\R・\s は UTF-8 の途中のバイトに当たる）');
     }
 

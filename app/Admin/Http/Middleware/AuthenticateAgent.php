@@ -10,6 +10,7 @@ use App\Admin\Agent\AgentOAuth;
 use App\Admin\Agent\AgentTokens;
 use App\Admin\Services\AuditLog;
 use App\Admin\Services\OperatorAccess;
+use App\Admin\Services\OperatorShopEntries;
 use App\Core\RateLimit\Throttle;
 use App\Models\Tenant;
 use Closure;
@@ -100,6 +101,8 @@ final class AuthenticateAgent
             app()->instance(AgentContext::class, $context);
 
             if ($tenant !== null) {
+                // AI エージェントの鍵で運営が店に入るのも立ち入り（ADR 0116 の 4。店の文脈に入る前に中央へ）。見直しの中 2
+                app(OperatorShopEntries::class)->note($operator, (string) $tenant->getTenantKey(), (string) $tenant->getAttribute('name'), $request->ip());
                 tenancy()->initialize($tenant);
             }
 

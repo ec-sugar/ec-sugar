@@ -17,8 +17,8 @@ export default defineConfig({
         assetsInlineLimit: 0,
         sourcemap: false,
         rollupOptions: {
-            // 管理画面の SPA、店頭の核の部品（カート）、Trusted Types の既定の関所（App を差し込む画面だけ。ADR 0034）、入っているテーマの CSS（店頭。ADR 0018）
-            input: ['resources/admin/main.js', 'resources/storefront/cart.js', 'resources/storefront/trusted-types.js', 'plugins/theme-default/resources/css/theme.css', 'plugins/theme-kinari/resources/css/theme.css', 'plugins/theme-fashion/resources/css/theme.css', 'plugins/theme-botanica/resources/css/theme.css'],
+            // 管理画面の SPA、店頭の核の部品（カート）、Trusted Types の既定の関所（App を差し込む画面だけ。ADR 0034）、ページの移り変わり（ふつうの画面だけ）、入っているテーマの CSS（店頭。ADR 0018）
+            input: ['resources/admin/main.js', 'resources/storefront/cart.js', 'resources/storefront/trusted-types.js', 'resources/storefront/page-transition.css', 'plugins/theme-default/resources/css/theme.css', 'plugins/theme-kinari/resources/css/theme.css', 'plugins/theme-fashion/resources/css/theme.css', 'plugins/theme-botanica/resources/css/theme.css'],
         },
     },
 });

@@ -41,10 +41,11 @@ final class ShopNoticeMail extends Mailable
     }
 
     /**
-     * メールの記録の種類（ADR 0095）
+     * メールの記録の種類（ADR 0095）。ほかの App が宣言した種類（「member-groups.applied」など。ADR 0115）は、記録の種類の形
+     * （<App の名前>.<何のメールか> の 1 つの点）に合わせて shop-notify.app にまとめる
      */
     public function recordKind(): string
     {
-        return 'shop-notify.'.$this->kind;
+        return 'shop-notify.'.(str_contains($this->kind, '.') ? 'app' : $this->kind);
     }
 }

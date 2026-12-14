@@ -6,7 +6,7 @@ import { useListQuery, useSearchShortcut } from '../listQuery.js';
 import { crumbsFor, tabsFor, titleOf } from '../navigation.js';
 import { helpLink } from '../help/index.js';
 import { useSampleRemoval } from '../samples.js';
-import { session } from '../session.js';
+import { isShopOwner } from '../access.js';
 import { canInTenant, tenantName } from '../tenants.js';
 import SampleRemovalNotices from '../components/SampleRemovalNotices.vue';
 import SampleRemoveButton from '../components/SampleRemoveButton.vue';
@@ -56,10 +56,11 @@ const search = ref(null);
 const reloads = ref(0);
 // 残っているサンプルの数（ホームと同じ GET …/setup の samples.remaining。閲覧の段階から読める）。読めなければ帯を出さないだけ
 const samples = ref(null);
-const isOwner = computed(() => session.operator?.role === 'owner');
+// サンプルを消せるのは、この店の店のオーナー（ADR 0116。RequireShopOwner）
+const isOwner = computed(() => isShopOwner(props.tenant));
 // 帯はサンプルの商品が残っている間だけ（カテゴリや写真だけが残ったときは、ホームの開設の手順から消す）
 const sampleListings = computed(() => samples.value?.listings ?? 0);
-// サンプルをまとめて消す（オーナーだけ。ホームと同じ流れと文）。消したら残りの数を答えから受け、一覧を読み直す
+// サンプルをまとめて消す（店のオーナーだけ。ホームと同じ流れと文）。消したら残りの数を答えから受け、一覧を読み直す
 const sampleRemoval = useSampleRemoval(() => props.tenant, {
     after: (result) => {
         samples.value = result.samples ?? null;
@@ -160,13 +161,13 @@ useSearchShortcut(search);
         </template>
     </PageHeader>
     <AppNotice v-if="exportError" tone="error" data-test="export-error">{{ exportError }}</AppNotice>
-    <!-- 入れたときのサンプルが残っている間だけ。自分の商品を登録したら、ここからもまとめて消せる（ボタンはオーナーにだけ） -->
+    <!-- 入れたときのサンプルが残っている間だけ。自分の商品を登録したら、ここからもまとめて消せる（ボタンは店のオーナーにだけ） -->
     <AppNotice v-if="sampleListings > 0" tone="info" :live="false" data-test="samples-banner">
         <span>サンプルの商品が {{ sampleListings }} 点あります。ご自分の商品を登録したら、まとめて削除できます。</span>
         <div v-if="isOwner" class="flex flex-wrap items-center gap-2">
             <SampleRemoveButton :removal="sampleRemoval" label="サンプルをまとめて削除" />
         </div>
-        <span v-else data-test="samples-owner-only">削除できるのはオーナーだけです。</span>
+        <span v-else data-test="samples-owner-only">削除できるのは店のオーナーだけです。</span>
     </AppNotice>
     <SampleRemovalNotices :removal="sampleRemoval" />
     <ErrorState v-if="error" :error="error" />

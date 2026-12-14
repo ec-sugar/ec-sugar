@@ -22,6 +22,7 @@ use App\Core\Party\Models\Party;
 use App\Core\Plugin\AgeCheck\AgeAnswer;
 use App\Core\Plugin\AgeCheck\AgeCheckRefused;
 use App\Core\Plugin\MemberBenefits;
+use App\Core\Plugin\MemberPricing;
 use App\Core\Plugin\Services\PurchaseLimits;
 use App\Core\Plugin\Services\SaleHolds;
 use App\Core\Plugin\Services\StockComponents;
@@ -97,6 +98,8 @@ final class PlaceSingleOrder
         try {
             return DB::transaction(function () use ($listing, $variant, $quantity, $discountBp, $discountLabel, $input, $account, $keyHash, $actor, $agreedUnitAmount, $storedPayment, $agreedShipping, $age, $heldBy): Transaction {
                 $this->events->lock();
+                // 会員の値段と値段を隠す相手（ADR 0114）は錠の中で読み直す（申し込みの画面で確かめた後にグループから外された人に売らない）
+                app(MemberPricing::class)->forget();
                 $existing = CheckoutOrder::query()->where('key_hash', $keyHash)->first();
 
                 if ($existing !== null) {
@@ -202,6 +205,8 @@ final class PlaceSingleOrder
 
         return DB::transaction(function () use ($listing, $variant, $quantity, $buyerName, $buyerPhone, $account, $keyHash, $actor, $paysWith, $age, $heldBy): Transaction {
             $this->events->lock();
+            // 会員の値段と値段を隠す相手（ADR 0114）は錠の中で読み直す（申し込みの画面で確かめた後にグループから外された人に売らない）
+            app(MemberPricing::class)->forget();
             $existing = CheckoutOrder::query()->where('key_hash', $keyHash)->first();
 
             if ($existing !== null) {
@@ -270,6 +275,8 @@ final class PlaceSingleOrder
         try {
             return DB::transaction(function () use ($listing, $variant, $quantity, $buyerName, $account, $keyHash, $actor, $age, $storedPayment, $heldBy, $unitAmount): Transaction {
                 $this->events->lock();
+                // 会員の値段と値段を隠す相手（ADR 0114）は錠の中で読み直す（申し込みの画面で確かめた後にグループから外された人に売らない）
+                app(MemberPricing::class)->forget();
                 $existing = CheckoutOrder::query()->where('key_hash', $keyHash)->first();
 
                 if ($existing !== null) {
@@ -469,7 +476,7 @@ final class PlaceSingleOrder
      */
     private function hiddenFrom(Listing $listing, CustomerAccount $account, string $actor): bool
     {
-        return $actor === PlaceOrder::ACTOR && app(MemberBenefits::class)->hides($listing->id, $account->member_since === null ? null : $account->id);
+        return $actor === PlaceOrder::ACTOR && app(MemberBenefits::class)->withholds($listing->id, $account->member_since === null ? null : $account->id);
     }
 
     /**

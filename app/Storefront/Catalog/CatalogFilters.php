@@ -49,14 +49,16 @@ final readonly class CatalogFilters
         public ?CatalogTag $tag = null,
         public array $taggedIds = [],
         public bool $inStock = false,
+        // 値段を隠す相手（店まるごと卸の店。ADR 0114）: 値段の帯と値段の順の並べ替えを出さない（並びと帯から値段が分かるため）
+        public bool $pricesHidden = false,
     ) {}
 
     /**
-     * 要求の引数（price・tag・stock）と、App が決めた選択肢から作る
+     * 要求の引数（price・tag・stock）と、App が決めた選択肢から作る。$pricesHidden は見る人に値段を隠すか（ADR 0114）
      */
-    public static function from(Request $request, CatalogBrowse $browse): self
+    public static function from(Request $request, CatalogBrowse $browse, bool $pricesHidden = false): self
     {
-        $bands = $browse->bands();
+        $bands = $pricesHidden ? [] : $browse->bands();
         $tags = $browse->tags();
         $showsInStock = $browse->showsInStock();
         $order = $browse->order();
@@ -77,6 +79,7 @@ final readonly class CatalogFilters
             tag: $tag,
             taggedIds: $tag === null ? [] : $browse->taggedListings($tag->key),
             inStock: $stock,
+            pricesHidden: $pricesHidden,
         );
     }
 
@@ -87,7 +90,9 @@ final readonly class CatalogFilters
      */
     public function sorts(): array
     {
-        return $this->order === [] ? ProductListView::SORTS : [ProductListView::SHOP_SORT => 'おすすめ順'] + ProductListView::SORTS;
+        $sorts = $this->pricesHidden ? array_diff_key(ProductListView::SORTS, ['price_asc' => true, 'price_desc' => true]) : ProductListView::SORTS;
+
+        return $this->order === [] ? $sorts : [ProductListView::SHOP_SORT => 'おすすめ順'] + $sorts;
     }
 
     /**

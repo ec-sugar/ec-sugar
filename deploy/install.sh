@@ -43,7 +43,7 @@ EC_ACME_DEFAULT=https://acme-v02.api.letsencrypt.org/directory
 # OFFSITE_… はサーバーの外のバックアップ（S3 互換の置き場。任意。ADR 0110）: 入口・バケット・名前の頭（無ければ管理画面のホスト）・
 # リージョン（無ければ auto）・置き場の書く鍵のファイル・暗号の公開鍵のファイル・暗号化するか（既定 yes）・置き場のロックを確かめるか。
 # USAGE_SHARE は使用状況の共有（yes か no。ADR 0113。端末が無く、設定ファイルにも無ければ no）
-EC_ANSWER_KEYS="MODE TIMEZONE SHOPS FRONT PROXY_GROUP PROXY_GROUP_SHARED_OK ADMIN_HOST SHOP_HOST SHOP_DOMAIN SHOP_ID SHOP_NAME SAMPLES BIND LAN_CIDR ADMIN_ALLOWED_IPS OPERATOR_EMAIL OPERATOR_NAME TLS_CERT TLS_KEY CLOUDFLARE_TOKEN_FILE TUNNEL_TOKEN_FILE TUNNEL_WATCH_TOKEN_FILE ACME_CA ACME_CA_ROOT UPDATE_BRANCH AUTO_UPDATE CHANNEL TRUST_SIGNERS_FILE TRUST_FINGERPRINTS OFFSITE_ENDPOINT OFFSITE_BUCKET OFFSITE_PREFIX OFFSITE_REGION OFFSITE_KEY_FILE OFFSITE_RECIPIENT_FILE OFFSITE_ENCRYPT OFFSITE_LOCK_CHECK USAGE_SHARE"
+EC_ANSWER_KEYS="MODE TIMEZONE SHOPS FRONT PROXY_GROUP PROXY_GROUP_SHARED_OK ADMIN_HOST SHOP_HOST SHOP_DOMAIN SHOP_ID SHOP_NAME SAMPLES BIND LAN_CIDR ADMIN_ALLOWED_IPS ADMIN_ENTRANCE OPERATOR_EMAIL OPERATOR_NAME TLS_CERT TLS_KEY CLOUDFLARE_TOKEN_FILE TUNNEL_TOKEN_FILE TUNNEL_WATCH_TOKEN_FILE ACME_CA ACME_CA_ROOT UPDATE_BRANCH AUTO_UPDATE CHANNEL TRUST_SIGNERS_FILE TRUST_FINGERPRINTS OFFSITE_ENDPOINT OFFSITE_BUCKET OFFSITE_PREFIX OFFSITE_REGION OFFSITE_KEY_FILE OFFSITE_RECIPIENT_FILE OFFSITE_ENCRYPT OFFSITE_LOCK_CHECK USAGE_SHARE"
 # 公式の店のメルマガの登録ページ（新しいバージョンとセキュリティの修正のお知らせ。インストーラーはメールアドレスを集めず、最後にここを案内する。
 # 登録は公式の店のメルマガ App が確認のメールで確定する二段階）
 EC_NEWS_URL=https://official.ec-sugar.jp/p/newsletter
@@ -1126,6 +1126,14 @@ create_env() {
     ec_env_set ADMIN_DOMAIN "$admin"
     ec_env_set ADMIN_URL "https://$admin"
     ec_env_set ADMIN_ALLOWED_IPS "$(ec_answer ADMIN_ALLOWED_IPS)"
+    # 管理画面の入口の形（ADR 0119）。答えにある時だけ書く（sudo ec-sugar entrance が答えに書いたものを、立て直した時にも引き継ぐ。
+    # 答えに無ければ env を変えない＝既定の閉じた形）。決まった 2 つの値でなければ止める
+    case "$(ec_answer ADMIN_ENTRANCE 2> /dev/null || true)" in
+        '') ;;
+        open) ec_env_set ADMIN_ENTRANCE open ;;
+        restricted) ec_env_set ADMIN_ENTRANCE restricted ;;
+        *) ec_die "管理画面の入口の形（ADMIN_ENTRANCE）は open か restricted です" "$EC_ANSWERS の ADMIN_ENTRANCE を直して再実行する" ;;
+    esac
     if [ "$mode" = staging ]; then
         ec_env_set EC_SUGAR_HSTS_MAX_AGE 300
         # ステージングは本番の Stripe の鍵を置けない・メールは Mailpit で受けて外へ出さない（ADR 0029）

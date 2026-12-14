@@ -80,7 +80,7 @@
 
 :where(.sugar-page__empty) {
     padding: 2.5rem 1.5rem;
-    border-radius: 1rem;
+    border-radius: calc(var(--sugar-radius, 0.75rem) * 4 / 3);
     background: var(--color-band, #f6f6f7);
     color: var(--color-ink-soft, #52525b);
 }
@@ -169,7 +169,7 @@
 
 :where(.sugar-password__error) {
     padding: 0.75rem 1rem;
-    border-radius: 0.75rem;
+    border-radius: var(--sugar-radius, 0.75rem);
     background: var(--color-band, #f6f6f7);
     color: var(--color-sold, #b91c1c);
     font-size: 13px;
@@ -191,7 +191,7 @@
     height: 44px;
     padding: 0 1rem;
     border: 1px solid var(--color-line, #e4e4e7);
-    border-radius: 0.75rem;
+    border-radius: var(--sugar-radius, 0.75rem);
     background: var(--color-canvas, #ffffff);
     color: inherit;
 }
@@ -232,7 +232,7 @@
     gap: 1.25rem;
     padding: 1.75rem 1.25rem;
     border: 1px solid var(--color-line, #e4e4e7);
-    border-radius: 1rem;
+    border-radius: calc(var(--sugar-radius, 0.75rem) * 4 / 3);
     background: var(--color-canvas, #ffffff);
 }
 
@@ -278,7 +278,7 @@
     height: 48px;
     padding: 0 1rem;
     border: 1px solid var(--color-line, #e4e4e7);
-    border-radius: 0.75rem;
+    border-radius: var(--sugar-radius, 0.75rem);
     background: var(--color-canvas, #ffffff);
     color: inherit;
     font-size: 16px;
@@ -305,7 +305,7 @@
     gap: 0.5rem;
     padding: 0 1.25rem;
     border: 1px solid var(--color-accent, #18181b);
-    border-radius: 0.75rem;
+    border-radius: var(--sugar-radius, 0.75rem);
     font-size: 14px;
     font-weight: 600;
     text-decoration: none;
@@ -354,7 +354,7 @@
 
 :where(.sugar-account__error) {
     padding: 0.75rem 1rem;
-    border-radius: 0.75rem;
+    border-radius: var(--sugar-radius, 0.75rem);
     background: var(--color-band, #f6f6f7);
     color: var(--color-sold, #b91c1c);
     font-size: 13px;
@@ -362,7 +362,7 @@
 
 :where(.sugar-account__notice) {
     padding: 0.75rem 1rem;
-    border-radius: 0.75rem;
+    border-radius: var(--sugar-radius, 0.75rem);
     background: var(--color-band, #f6f6f7);
     font-size: 13px;
 }
@@ -378,7 +378,7 @@
     gap: 1rem;
     padding: 1.5rem;
     border: 1px solid var(--color-line, #e4e4e7);
-    border-radius: 1rem;
+    border-radius: calc(var(--sugar-radius, 0.75rem) * 4 / 3);
 }
 
 :where(.sugar-account__section-head) {
@@ -401,7 +401,7 @@
     align-items: center;
     padding: 0 1rem;
     border: 1px solid var(--color-line, #e4e4e7);
-    border-radius: 999px;
+    border-radius: var(--sugar-button-radius, 999px);
     color: inherit;
     font-size: 13px;
     text-decoration: none;
@@ -441,7 +441,7 @@
 :where(.sugar-account__status) {
     margin-left: auto;
     padding: 0.15rem 0.6rem;
-    border-radius: 999px;
+    border-radius: calc(var(--sugar-radius, 0.75rem) * 99);
     background: var(--color-band, #f6f6f7);
     font-size: 12px;
     font-weight: 600;
@@ -507,7 +507,7 @@
     margin-bottom: 2rem;
     padding: 1rem 1.25rem;
     border: 1px solid var(--color-line, #e4e4e7);
-    border-radius: 0.75rem;
+    border-radius: var(--sugar-radius, 0.75rem);
 }
 
 :where(.sugar-saved-addresses__title) {
@@ -525,7 +525,7 @@
     display: block;
     padding: 0.6rem 0.75rem;
     border: 1px solid var(--color-line, #e4e4e7);
-    border-radius: 0.5rem;
+    border-radius: calc(var(--sugar-radius, 0.75rem) * 2 / 3);
     color: inherit;
     font-size: 14px;
     text-decoration: none;
@@ -560,7 +560,7 @@
     justify-content: center;
     padding: 0.5rem 1.25rem;
     border: 1px solid var(--color-accent, #18181b);
-    border-radius: 999px;
+    border-radius: var(--sugar-button-radius, 999px);
     color: var(--color-accent, #18181b);
     font-size: 14px;
     font-weight: 600;
@@ -594,7 +594,7 @@
     gap: 0.5rem;
     padding: 0.5rem 1.25rem;
     border: 1px solid var(--color-line, #e4e4e7);
-    border-radius: 999px;
+    border-radius: var(--sugar-button-radius, 999px);
     background: var(--color-canvas, #ffffff);
     color: var(--color-ink, #18181b);
     font-size: 14px;
@@ -758,7 +758,7 @@
 :where(.sugar-news__filter) {
     padding: 0.25rem 0.875rem;
     border: 1px solid var(--color-line, #e4e4e7);
-    border-radius: 999px;
+    border-radius: var(--sugar-button-radius, 999px);
     font-size: 0.875rem;
     text-decoration: none;
 }
@@ -903,7 +903,7 @@
 
 :where([data-payment-status='awaiting']) {
     padding: 1rem 1.25rem;
-    border-radius: 0.75rem;
+    border-radius: var(--sugar-radius, 0.75rem);
     background: var(--color-band, #f6f6f7);
 }
 
@@ -916,7 +916,7 @@
     align-items: center;
     min-height: 44px;
     padding: 0.5rem 1.25rem;
-    border-radius: 999px;
+    border-radius: var(--sugar-button-radius, 999px);
     background: var(--color-accent, #18181b);
     color: var(--color-on-accent, #ffffff);
     font-weight: 600;
@@ -940,7 +940,7 @@
     min-height: 44px;
     padding: 0.5rem 1.25rem;
     border: 1px solid var(--color-accent, #18181b);
-    border-radius: 999px;
+    border-radius: var(--sugar-button-radius, 999px);
     color: var(--color-accent, #18181b);
     font-size: 14px;
     font-weight: 600;
@@ -1016,7 +1016,7 @@
     margin: 1.5rem auto;
     max-width: 40rem;
     padding: 1.5rem;
-    border-radius: 0.5rem;
+    border-radius: calc(var(--sugar-radius, 0.75rem) * 2 / 3);
     border: 1px dashed var(--color-line, #e4e4e7);
     background: var(--color-band, #f6f6f7);
     color: var(--color-ink-soft, #52525b);
@@ -1073,7 +1073,7 @@
     height: 2.5rem;
     padding: 0 0.75rem;
     border: 1px solid var(--color-line, #e4e4e7);
-    border-radius: 0.5rem;
+    border-radius: calc(var(--sugar-radius, 0.75rem) * 2 / 3);
     background: transparent;
     color: inherit;
     font: inherit;
@@ -1084,7 +1084,7 @@
     height: 2.5rem;
     padding: 0 1rem;
     border: 1px solid var(--color-accent, #18181b);
-    border-radius: 0.5rem;
+    border-radius: calc(var(--sugar-radius, 0.75rem) * 2 / 3);
     background: transparent;
     color: inherit;
     font: inherit;
@@ -1134,7 +1134,7 @@
 :where(.sugar-product-discounts__item) {
     padding: 0.2rem 0.6rem;
     border: 1px solid var(--color-accent, #18181b);
-    border-radius: 999px;
+    border-radius: calc(var(--sugar-radius, 0.75rem) * 99);
     color: var(--color-accent, #18181b);
     font-size: 12px;
     line-height: 1.6;
@@ -1154,7 +1154,7 @@ form:has([data-gift-toggle]:checked) [data-delivery] {
     margin: 0;
     padding: 1rem 1.25rem;
     border: 1px solid var(--color-line, #e4e4e7);
-    border-radius: 0.75rem;
+    border-radius: var(--sugar-radius, 0.75rem);
     font-size: 13px;
 }
 
@@ -1191,7 +1191,7 @@ form:has([data-gift-toggle]:checked) [data-delivery] {
     min-height: 3rem;
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--color-line, #e4e4e7);
-    border-radius: 0.75rem;
+    border-radius: var(--sugar-radius, 0.75rem);
     background: var(--color-canvas, #ffffff);
     color: inherit;
     font: inherit;
@@ -1232,7 +1232,7 @@ form:has([data-gift-toggle]:checked) [data-delivery] {
     margin: 0;
     padding: 1rem 1.25rem;
     border: 1px solid var(--color-line, #e4e4e7);
-    border-radius: 0.75rem;
+    border-radius: var(--sugar-radius, 0.75rem);
     font-size: 13px;
 }
 
@@ -1280,7 +1280,7 @@ form:has([data-gift-toggle]:checked) [data-delivery] {
     min-height: 3rem;
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--color-line, #e4e4e7);
-    border-radius: 0.75rem;
+    border-radius: var(--sugar-radius, 0.75rem);
     background: var(--color-canvas, #ffffff);
     color: inherit;
     font: inherit;
@@ -1360,6 +1360,43 @@ form:not(:has([data-gift-toggle]:checked)) [data-age-recipient] {
     font-weight: 600;
 }
 
+/* 値段を隠す相手への案内（店まるごと卸の店。ADR 0114）。商品の画面の「カートに入れる」の代わり。テーマは同じ class で上書きできる */
+:where(.sugar-price-gate) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 16px;
+    border: 1px solid var(--color-line, #e4e4e7);
+    border-radius: var(--sugar-radius, 0.75rem);
+}
+
+:where(.sugar-price-gate__notice) {
+    margin: 0;
+    color: var(--color-ink, #18181b);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+:where(.sugar-price-gate__hint) {
+    margin: 0;
+    color: var(--color-ink-soft, #52525b);
+    font-size: 13px;
+}
+
+:where(.sugar-price-gate__link) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 44px;
+    padding: 0 24px;
+    border-radius: var(--sugar-radius, 0.75rem);
+    background: var(--color-accent, #18181b);
+    color: var(--color-on-accent, #fff);
+    font-weight: 500;
+    text-decoration: none;
+}
+
 /* 贈り物（ADR 0055）。注文の入力の「贈り物として送る」・確認の画面の差出人とメッセージ・受け取りのリンク。
  * 選んでいない間は差出人とメッセージの欄を隠し、選ぶとテーマのお届け先の欄（data-ship-to）を隠す（JavaScript は使わない）。
  * テーマのお届け先の欄は Tailwind の class で display を持つので、隠す規則だけは強さを持たせる（:where にしない） */
@@ -1377,7 +1414,7 @@ form:has([data-gift-toggle]:checked) [data-ship-to],
     margin: 0;
     padding: 1rem 1.25rem;
     border: 1px solid var(--color-line, #e4e4e7);
-    border-radius: 0.75rem;
+    border-radius: var(--sugar-radius, 0.75rem);
     font-size: 13px;
 }
 
@@ -1430,7 +1467,7 @@ form:has([data-gift-toggle]:checked) [data-ship-to],
     min-height: 3rem;
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--color-line, #e4e4e7);
-    border-radius: 0.75rem;
+    border-radius: var(--sugar-radius, 0.75rem);
     background: var(--color-canvas, #ffffff);
     color: inherit;
     font: inherit;
@@ -1483,7 +1520,7 @@ form:has([data-gift-toggle]:checked) [data-ship-to],
     width: 100%;
     padding: 1.25rem;
     border: 1px solid var(--color-line, #e4e4e7);
-    border-radius: 0.75rem;
+    border-radius: var(--sugar-radius, 0.75rem);
     font-size: 13px;
 }
 
@@ -1508,7 +1545,7 @@ form:has([data-gift-toggle]:checked) [data-ship-to],
     min-height: 3rem;
     padding: 0 1.25rem;
     border: 1px solid var(--color-accent, #18181b);
-    border-radius: 0.75rem;
+    border-radius: var(--sugar-radius, 0.75rem);
     background: transparent;
     color: inherit;
     font: inherit;
@@ -1525,19 +1562,7 @@ form:has([data-gift-toggle]:checked) [data-ship-to],
     display: none;
 }
 
-/* 届け先の入力欄の囲み（郵便番号から住所を入れる印のため。並びはフォームのまま） */
-:where(.sugar-address-fields) {
-    display: contents;
-}
-
-:where(.sugar-account__hint:empty) {
-    display: none;
-}
-
-:where(.sugar-account__hint) {
-    color: var(--color-ink-soft, #52525b);
-    font-size: 12px;
-}
+/* 届け先の入力欄（.sugar-address-fields・.sugar-field）は purchase.css（注文の入力と同じ部品。会員の画面の中の形もそこに） */
 
 /* 贈り物の受け取りの画面（App の画面。会員の画面のカードの形に、商品の並びとメッセージ） */
 :where(.sugar-gift-receive__items) {
@@ -1557,14 +1582,14 @@ form:has([data-gift-toggle]:checked) [data-ship-to],
     width: 4rem;
     height: 4rem;
     flex: none;
-    border-radius: 0.5rem;
+    border-radius: calc(var(--sugar-radius, 0.75rem) * 2 / 3);
     background: var(--color-band, #f6f6f7);
     object-fit: cover;
 }
 
 :where(.sugar-gift-receive__message) {
     padding: 1rem 1.25rem;
-    border-radius: 0.75rem;
+    border-radius: var(--sugar-radius, 0.75rem);
     background: var(--color-band, #f6f6f7);
     font-size: 14px;
     line-height: 1.9;
@@ -1676,7 +1701,7 @@ form:has([data-gift-toggle]:checked) [data-ship-to],
     height: 2.75rem;
     padding: 0 0.75rem;
     border: 1px solid var(--color-line, #e4e4e7);
-    border-radius: 0.5rem;
+    border-radius: calc(var(--sugar-radius, 0.75rem) * 2 / 3);
     background: transparent;
     font-variant-numeric: tabular-nums;
 }
@@ -1744,7 +1769,7 @@ form:has([data-gift-toggle]:checked) [data-ship-to],
     flex-direction: column;
     gap: 0.75rem;
     padding: 1rem 1.25rem;
-    border-radius: 0.75rem;
+    border-radius: var(--sugar-radius, 0.75rem);
     background: var(--color-band, #f6f6f7);
     font-size: 14px;
 }
@@ -1797,7 +1822,7 @@ form:has([data-gift-toggle]:checked) [data-ship-to],
     align-items: center;
     justify-content: center;
     min-height: 2.5rem;
-    border-radius: 0.5rem;
+    border-radius: calc(var(--sugar-radius, 0.75rem) * 2 / 3);
 }
 
 :where(.sugar-booking-calendar a) {
@@ -1874,7 +1899,7 @@ form:has([data-gift-toggle]:checked) [data-ship-to],
     height: 2.75rem;
     padding: 0 0.75rem;
     border: 1px solid var(--color-line, #e4e4e7);
-    border-radius: 0.5rem;
+    border-radius: calc(var(--sugar-radius, 0.75rem) * 2 / 3);
     background: transparent;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     letter-spacing: 0.05em;

@@ -137,6 +137,33 @@
 }
 
 /*
+ * 商品の写真のスライダー（核の部品。resources/storefront/photo-slider.css が読む変数）。
+ * 角砂糖の商品の写真は前から一段大きい角（rounded-2xl。店が選んだ角の丸みで変わる）。写真の地の色は --color-photo のまま
+ */
+:root {
+    --sugar-photo-radius: var(--radius-2xl, 1rem);
+}
+
+/*
+ * 購入まわりの核の画面（カート・注文の入力と確認・ご注文の確認と状況・特商法の表記。核の resources/storefront/purchase.css）。
+ * 角砂糖は外枠の main が幅と余白を持つので、核の画面は余白を持たない（--sugar-purchase-frame: 0）。題・欄・ボタンは核の既定のまま。
+ * カート・注文の入力・確認・受け付けは外枠の幅いっぱい、ご注文の確認と状況は少し狭く（前のこのテーマの画面と同じ幅）
+ */
+:root {
+    --sugar-purchase-frame: 0;
+}
+
+.sugar-purchase--wide,
+.sugar-purchase--confirm,
+.sugar-purchase--narrow {
+    max-width: none;
+}
+
+.sugar-purchase--form {
+    max-width: 36rem;
+}
+
+/*
  * 店の人が選ぶ字の組と角の丸み（ADR 0097。theme.json の style）。核が外枠の <html> の data-sugar-font・data-sugar-radius に選んだ名前を出す。
  * 既定（ゴシック・少し丸く）は上の値のまま。層の外に書くので @theme より強い。色は核の小さな CSS（/theme/style-….css）がこの後に読まれて上書きする
  */

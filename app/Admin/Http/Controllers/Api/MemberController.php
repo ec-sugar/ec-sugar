@@ -72,7 +72,7 @@ final class MemberController
 
     public function grant(Request $request, string $operatorId, string $tenantId): JsonResponse
     {
-        $data = $request->validate(['level' => ['required', 'string', 'in:none,read,operate,money']]);
+        $data = $request->validate(['level' => ['required', 'string', 'in:none,read,operate,money,owner']]);
         $operator = Operator::query()->findOrFail($operatorId);
         $tenant = Tenant::query()->findOrFail($tenantId);
 
@@ -118,7 +118,7 @@ final class MemberController
 
         return response()->json(['logins' => AuditEvent::query()
             ->whereIn('type', ['operator.login_succeeded', 'operator.login_failed', 'operator.logout'])
-            ->when($me->role !== 'owner', static fn ($q) => $q->where('operator_id', $me->id))
+            ->when(! $me->isOperatorOwner(), static fn ($q) => $q->where('operator_id', $me->id))
             ->orderByDesc('sequence')->limit(200)->get()
             ->map(static fn (AuditEvent $e): array => [
                 'type' => substr($e->type, strlen('operator.')),
@@ -152,10 +152,11 @@ final class MemberController
                 'name' => $o->name,
                 'email' => $o->email,
                 'role' => $o->role,
+                'kind' => $o->kind,
                 'active' => $o->isActive(),
                 'passkeys' => (int) $o->getAttribute('passkeys_count'),
                 'last_login_at' => $o->last_login_at?->toIso8601String(),
-                'grants' => ($grants->get($o->id) ?? collect())->mapWithKeys(static fn (OperatorGrant $g): array => [$g->tenant_id => $g->level])->all(),
+                'grants' => ($grants->get($o->id) ?? collect())->mapWithKeys(static fn (OperatorGrant $g): array => [$g->tenant_id => $g->owner ? 'owner' : $g->level])->all(),
             ])->values(),
             'tenants' => Tenant::query()->orderBy('id')->get()->map(static fn (Model $t): array => ['id' => $t->getKey(), 'name' => $t->getAttribute('name')])->values(),
         ];

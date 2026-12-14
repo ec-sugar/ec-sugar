@@ -1,10 +1,12 @@
 <script setup>
-import { ref, watch } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import AppButton from './AppButton.vue';
 import AppText from './AppText.vue';
 
 // 押す前に確認するボタン（元に戻せない操作）。1 回目で問い（slot）と「やめる」を出し、2 回目で confirm を出す。
-// 操作が終わった（loading / disabled が外れた）ら閉じる。並べ方は親に任せる（この部品は箱を作らない）。
+// 操作が終わった（loading / disabled が外れた）ら閉じる。その場で終わる操作（loading も disabled も立たない。ページの編集の画面の
+// 「このセクションを削除」など）は、押した後の描き直しの時点で閉じる（前は開いたまま残り、もう 1 回押すと続けて動いた）。
+// 並べ方は親に任せる（この部品は箱を作らない）。
 // 問いを開いた時に ask、「やめる」で cancel を出す（問いの横に、開いてから読む通知を親が出すとき。テーマの選び替え）。
 // 問いと 2 回目のボタンは、横から数 px でふわっと出す
 const props = defineProps({
@@ -25,9 +27,17 @@ const emit = defineEmits(['confirm', 'ask', 'cancel']);
 const asking = ref(false);
 const sent = ref(false);
 
-function confirm() {
+async function confirm() {
     sent.value = true;
     emit('confirm');
+
+    // 親の受け手が loading / disabled を立てたかは、描き直しの後に分かる。立っていなければ、もう終わった操作なので閉じる
+    // （立っていれば、外れた時に下の watch が閉じる）
+    await nextTick();
+    if (sent.value && !props.loading && !props.disabled) {
+        asking.value = false;
+        sent.value = false;
+    }
 }
 
 function ask() {

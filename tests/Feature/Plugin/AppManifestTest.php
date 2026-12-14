@@ -326,6 +326,7 @@ final class AppManifestTest extends TestCase
             'line' => 'customers',
             'lineyahoo-ads' => 'marketing',
             'lottery' => 'selling',
+            'member-groups' => 'customers',
             'member-ranks' => 'customers',
             'meta-pixel' => 'marketing',
             'microsoft-uet' => 'marketing',

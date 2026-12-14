@@ -131,7 +131,7 @@ final class ShopPasswordTest extends TestCase
 
         // ご注文の確認は、署名の正しいリンクだけ（注文が無いので照会の画面へ送られ、その照会の画面は内側）
         $order = '01aaaaaaaaaaaaaaaaaaaaaaaa';
-        $signed = URL::temporarySignedRoute('storefront.orders.show', now()->addDay(), ['orderId' => $order], absolute: false);
+        $signed = URL::temporarySignedRoute('storefront.orders.show', now()->addDay(), ['orderId' => $order, 'shop' => 'spa'], absolute: false);
         $response = $this->send('spa', 'GET', $signed)->assertRedirect('http://spa.localhost/orders');
         $this->assertSame('noindex, nofollow', $response->headers->get('X-Robots-Tag'));
         $this->send('spa', 'GET', '/orders')->assertRedirect('http://spa.localhost/password');

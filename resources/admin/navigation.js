@@ -5,8 +5,9 @@
 // 店ごとに変わる項目（App の画面。ADR 0051）は、ここに形と作り方（appPageItems）だけを置き、店の答えは呼ぶ側から引数で受け取る。
 //
 // level: その項目の画面を読むのに要る、店での段階（read・operate・money。ADR 0024）。読む API が断る（403）段階の人には項目を出さない
-// owner: オーナーだけの項目（読む API が RequireOwner で断る）
-// 出し分けは見た目のためだけ。守るのはサーバーの認可（EnterTenant の段階と RequireOwner）
+// owner: 運営のオーナーだけの項目（読む API が RequireOwner で断る。店の人はなれない。ADR 0116）
+// shopOwner: その店の店のオーナーだけの項目（読む API が RequireShopOwner で断る。運営のオーナーはどの店でも店のオーナー）
+// 出し分けは見た目のためだけ。守るのはサーバーの認可（EnterTenant の段階と RequireOwner・RequireShopOwner）。判定は access.js
 
 // 店の中のメニュー。group: 'main' は上の主なメニュー、'settings' は下の区切り線の下（「設定 ›」）。
 // tabs: その項目の中の画面（画面の見出しの下にタブで並べる）。最初のタブが項目の行き先
@@ -56,7 +57,7 @@ export const TENANT_ITEMS = [
         label: '設定',
         icon: 'settings',
         route: 'settings',
-        match: ['settings', 'settings-basic', 'settings-legal', 'settings-privacy', 'settings-order-terms', 'settings-order-fields', 'settings-payments', 'settings-shipping', 'settings-delivery-dates', 'settings-points', 'settings-gift-cards', 'settings-consent', 'settings-records', 'settings-mails', 'settings-seo', 'settings-agents'],
+        match: ['settings', 'settings-basic', 'settings-legal', 'settings-privacy', 'settings-order-terms', 'settings-order-fields', 'settings-payments', 'settings-shipping', 'settings-delivery-dates', 'settings-points', 'settings-gift-cards', 'settings-consent', 'settings-records', 'settings-mails', 'settings-seo', 'settings-agents', 'settings-members'],
         level: 'read',
         group: 'settings',
     },
@@ -78,6 +79,8 @@ export const SETTINGS_SECTIONS = [
         title: 'ショップ',
         items: [
             { key: 'basic', label: '基本', description: 'ショップの名前と URL、準備中と公開の切り替え、準備中のショップに入るパスワード', route: 'settings-basic', level: 'read' },
+            // 店のメンバー（ADR 0116）。この店の店のオーナーだけ（運営全体の「メンバーと権限」とは別に、店の中で招待と権限を決める）
+            { key: 'members', label: '店のメンバー', description: 'この店の管理画面を使う人をメールで招待し、権限（閲覧・運用・会計・店のオーナー）を変える・解除する', route: 'settings-members', level: 'read', shopOwner: true },
             { key: 'legal', label: '特商法の表記', description: 'ショップの「特定商取引法に基づく表記」のページに出す項目と内容', route: 'settings-legal', level: 'read' },
             // プライバシーポリシー（ADR 0094）
             { key: 'privacy', label: 'プライバシーポリシー', description: 'ショップの「プライバシーポリシー」のページに出す本文（書き始めのひな形つき）', route: 'settings-privacy', level: 'read' },
@@ -131,7 +134,7 @@ export const SETTINGS_SECTIONS = [
     },
 ];
 
-// 運営全体（店の切り替えの中から開く）。運営ダッシュボード・メンバーと権限・App とテーマはオーナーだけ。店の一覧は、見られる店が 1 つなら出さない（single: false）
+// 運営全体（店の切り替えの中から開く）。運営ダッシュボード・メンバーと権限・App とテーマは運営のオーナーだけ。店の一覧は、見られる店が 1 つなら出さない（single: false）
 export const OPERATOR_ITEMS = [
     // 運営全体の様子（ADR 0042）: 全部の店の困りごと・数・機械の調子。オーナーだけ
     { key: 'operations', label: '運営ダッシュボード', icon: 'grid', route: 'operations', match: ['operations'], owner: true },
@@ -189,11 +192,12 @@ export const HELP_PAGES = [
     { key: 'recommendations', label: 'おすすめのセクション（App）', description: 'ページに追加できる関連商品・最近見た商品・売れ筋ランキングのセクション、表示される商品の選ばれ方' },
     { key: 'referral', label: '友だち紹介（App）', description: '紹介のリンクと付けるポイントの決め方、ポイントが付く時と付かない時、確認待ちの選び方' },
     { key: 'member-ranks', label: '会員ランク（App）', description: '直近 12 か月の購入額でのランクの決め方、会員価格・ポイントの上乗せ・会員だけの商品、ランクの手動変更' },
+    { key: 'member-groups', label: '会員グループ（App）', description: '法人・卸のグループの作り方と会員の追加、種類ごとの卸価格とグループだけの商品、卸価格の CSV の書き出しと取り込み' },
     { key: 'line', label: 'LINE 連携（App）', description: 'LINE でのログイン・会員登録と、注文と発送の LINE での通知。LINE の管理画面での準備、接続の方法、チャネルの鍵が漏れたとき' },
     { key: 'design', label: 'テーマとページの編集', description: 'テーマの選び方、セクションを積んで作るページの編集、写真、自由なページ' },
     { key: 'seo', label: '検索と共有（SEO）', description: '検索結果と LINE・X で共有した時の見え方、タイトルと説明の書き方、古い URL からの転送、検索結果に出ない画面' },
     { key: 'apps', label: 'App と外部送信', description: '解析・広告のタグの App の使い方、同意バナー、外部送信の公表' },
-    { key: 'access', label: '公開・メンバー・パスキー', description: '準備中とパスワード、公開、メンバーと権限、パスキーをなくしたとき' },
+    { key: 'access', label: '公開・メンバー・パスキー', description: '準備中とパスワード、公開、店を作る、メンバーと権限、店のメンバーと招待、パスキーをなくしたとき' },
     { key: 'agents', label: 'AI エージェントから接続する', description: '自分の AI エージェント（Claude など）から店のデータを見る・変更するアクセスキーの発行・接続の方法・できること・変更の承認・お客さんの情報・取り消し' },
     { key: 'faq', label: 'よくある質問', description: 'ショップが見えない・メールが届かない・支払いが確定しない など' },
 ];
@@ -202,6 +206,7 @@ export const HELP_PAGES = [
 const OTHER_TITLES = {
     login: 'ログイン',
     enroll: 'パスキーの登録',
+    invite: '招待を受ける',
     recover: 'パスキーを使えないとき',
     'recover-email': 'メールでパスキーを登録し直す',
     'listing-new': '新しい商品',
@@ -272,15 +277,18 @@ export function isCurrentItem(item, routeName, params = {}) {
 }
 
 /**
- * 運営全体の項目。オーナーだけの項目はオーナーにだけ、店の一覧は見られる店が 2 つ以上（か、まだ分からない）ときだけ
+ * 運営全体の項目。運営のオーナーだけの項目は運営のオーナーにだけ、店の一覧は見られる店が 2 つ以上（か、まだ分からない）ときだけ
  */
 export function visibleOperatorItems(isOwner, single = false) {
     return OPERATOR_ITEMS.filter((item) => (!item.owner || isOwner) && !(single && item.single === false));
 }
 
-export function visibleSettingsSections(can) {
+/**
+ * 設定の目次のうち、見せる項目。can(level) は段階、shopOwner はその店の店のオーナーか（access.js の isShopOwner）
+ */
+export function visibleSettingsSections(can, shopOwner = false) {
     return SETTINGS_SECTIONS
-        .map((section) => ({ ...section, items: section.items.filter((item) => item.level === 'read' || can(item.level)) }))
+        .map((section) => ({ ...section, items: section.items.filter((item) => (item.level === 'read' || can(item.level)) && (!item.shopOwner || shopOwner)) }))
         .filter((section) => section.items.length > 0);
 }
 

@@ -60,7 +60,7 @@ final class AppContractTest extends TestCase
      * （予約の当日払いの「受け取った」）。チケットの「無効にして返金する」は、今の流れでは出したチケットの注文が完了になり画面に出ないので、
      * お金の印の有無は AppDeclarationsTest の読み取りで確かめる
      */
-    private const array MONEY_RECORDS = ['booking'];
+    private const array MONEY_RECORDS = ['booking', 'member-groups'];
 
     private static bool $shops = false;
 

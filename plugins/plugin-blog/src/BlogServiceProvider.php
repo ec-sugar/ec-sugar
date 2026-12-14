@@ -6,6 +6,7 @@ namespace EcSugar\PluginBlog;
 
 use App\Core\Plugin\PluginDefinition;
 use App\Core\Plugin\PluginRegistry;
+use App\Core\Plugin\ShopLink;
 use EcSugar\PluginBlog\Http\BlogController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -39,6 +40,8 @@ final class BlogServiceProvider extends ServiceProvider
             },
             adminPage: new BlogAdminPage,
             shopPages: new BlogShopPages,
+            // 管理画面のリンクの欄の候補。一覧は検索に載せるページの頭の下
+            shopLinks: [new ShopLink('blog', 'お知らせ', '/news')],
         ));
     }
 }

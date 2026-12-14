@@ -17,6 +17,7 @@ use App\Core\Plugin\Contracts\ListingPanelHandler;
 use App\Core\Plugin\Contracts\ListingVisibilityProvider;
 use App\Core\Plugin\Contracts\LoginEntryProvider;
 use App\Core\Plugin\Contracts\MemberBenefitsHandler;
+use App\Core\Plugin\Contracts\MemberPricingHandler;
 use App\Core\Plugin\Contracts\OrderChargeHandler;
 use App\Core\Plugin\Contracts\OrderDocumentHandler;
 use App\Core\Plugin\Contracts\OrderFactProvider;
@@ -120,6 +121,16 @@ final readonly class PluginDefinition
         // 1 回のご注文の決まり（ADR 0109。商品ごとの「何点まで」と店の「◯ 円以上から」）。使う店だけで呼ばれる。
         // 読めなかったらご注文を受けない（決まりが分からないまま売らない）
         public ?PurchaseLimitProvider $purchaseLimits = null,
+        // 会員の値段（ADR 0114。会員グループの卸価格。種類の単価を差し替え、値引きを重ねない）と、グループだけの商品。店で 1 つの App だけ
+        public ?MemberPricingHandler $memberPricing = null,
+        // 店への通知に出してほしい出来事の種類（ADR 0115）。名前は自分の App の名前で始まり、出すのは核の ShopNoticeRequests::raise。1 つの App で 5 個まで
+        /** @var list<ShopNoticeKind> */
+        public array $shopNotices = [],
+        // 店への通知を受ける App か（ADR 0115。「店への通知」）。核がこの App の設定に、ほかの App が宣言した種類ごとの切り替えを足す
+        public bool $receivesShopNotices = false,
+        // お客さんが直に開くショップの入口（お問い合わせのフォームなど）。管理画面のリンクの欄の候補に、使う店でだけ出す。1 つの App で 3 個まで
+        /** @var list<ShopLink> */
+        public array $shopLinks = [],
     ) {}
 
     /**
@@ -169,6 +180,10 @@ final readonly class PluginDefinition
             listingVisibility: $this->listingVisibility,
             catalogBrowse: $this->catalogBrowse,
             purchaseLimits: $this->purchaseLimits,
+            memberPricing: $this->memberPricing,
+            shopNotices: $this->shopNotices,
+            receivesShopNotices: $this->receivesShopNotices,
+            shopLinks: $this->shopLinks,
         );
     }
 }

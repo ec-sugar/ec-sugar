@@ -11,6 +11,7 @@ use App\Core\Payment\Events\PaymentConfirmed;
 use App\Core\Payment\Models\PaymentAttempt;
 use App\Core\Plugin\PluginDefinition;
 use App\Core\Plugin\PluginRegistry;
+use App\Core\Plugin\Services\ShopNoticeRequests;
 use App\Core\Transaction\Models\TransactionLine;
 use EcSugar\PluginShopNotify\Jobs\CheckLowStock;
 use EcSugar\PluginShopNotify\Jobs\SendShopNotice;
@@ -20,7 +21,8 @@ use Illuminate\Support\ServiceProvider;
  * 公式の App「店への知らせ」（ADR 0060 の 2）。注文が入った・取り消された・在庫が少なくなったを、Slack の Incoming Webhook か店のメールへ。
  * 核には手を入れず、核の知らせで知る: 払いが確かになった（PaymentConfirmed。0 円の注文の受付も）、取引の段の移り（取消・返金・合意での在庫の確保）、
  * 在庫の操作（入庫・調整）。どれも書き込みの確定の後に届き、ここではキューに載せるだけ（送るのはキューの仕事）。
- * 載せるのに失敗しても、例外を外へ出さない（注文や在庫の操作の答えを変えない。ほかの受け手も止めない）
+ * 載せるのに失敗しても、例外を外へ出さない（注文や在庫の操作の答えを変えない。ほかの受け手も止めない）。
+ * ほかの App が宣言した通知の種類（ADR 0115。会員グループの「法人・卸のお申し込み」など）も受ける（receivesShopNotices。核が種類ごとの切り替えを設定に足す）
  */
 final class ShopNotifyServiceProvider extends ServiceProvider
 {
@@ -75,6 +77,16 @@ final class ShopNotifyServiceProvider extends ServiceProvider
             }
         }, app: $plugin);
 
+        // ほかの App が宣言した通知の種類（ADR 0115）。核の記録 plugin.shop_notice（中身は種類の名前だけ）で受ける。
+        // 宣言した App を止めた・知らない種類・切り替えを切った時は何もしない（送る時にもう一度確かめる）。同じ相手の ID は宛先ごとに 1 回だけ
+        $receivers->on('shop-notify.apps', [ShopNoticeRequests::TYPE], static function (DomainEvent $event): void {
+            $kind = $event->payload['kind'] ?? null;
+
+            if (is_string($kind) && app(ShopNoticeRequests::class)->usable($kind) && app(ShopNotifySettings::class)->wants($kind)) {
+                SendShopNotice::dispatch($kind, $event->aggregate_id, $event->aggregate_id);
+            }
+        }, app: $plugin);
+
         $plugins->register(new PluginDefinition(
             name: ShopNotifySettings::PLUGIN,
             title: '店への通知',
@@ -83,6 +95,7 @@ final class ShopNotifyServiceProvider extends ServiceProvider
             manifest: __DIR__.'/../composer.json',
             tenantMigrations: __DIR__.'/../database/migrations',
             adminPage: new ShopNotifyAdminPage,
+            receivesShopNotices: true,
         ));
     }
 }

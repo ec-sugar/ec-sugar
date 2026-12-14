@@ -1,4 +1,4 @@
-import { expect, test } from './support/fixtures.js';
+import { expect, runFixture, test } from './support/fixtures.js';
 import { port } from './env.js';
 
 // 公式テーマの区画のパターン（ADR 0039 区切り 4）。どの区画もレスポンシブで、スマホの幅（390px）でも横にはみ出さない。
@@ -85,6 +85,44 @@ for (const theme of ['default', 'kinari']) {
             await page.setViewportSize({ width: 1440, height: 1000 });
             await page.goto(storefront(tenant));
             await page.screenshot({ path: `test-results/screens/theme-patterns-${theme}-1440.png`, fullPage: true });
+        }
+    });
+}
+
+// ヘッダー。4 つのテーマ × 3 つのパターンを、長い文字のメニュー 8 つでスマホの幅（390px）に描いても横にはみ出さない。
+// カートの入口はどの形でも見え、開け閉めのメニュー（<details data-motion-menu>）は開くと店のメニューが出る。広い画面（1440px）でもはみ出さない
+for (const theme of ['default', 'kinari', 'fashion', 'botanica']) {
+    test(`${theme} のヘッダーはどのパターンもスマホの幅で横にはみ出さず、カートとメニューを使える`, { tag: '@nightly' }, async ({ page, makeTenant }) => {
+        const tenant = makeTenant({ listings: 3, theme });
+
+        for (const pattern of ['default', 'centered', 'compact']) {
+            runFixture('header', tenant.id, pattern);
+            await page.setViewportSize({ width: 390, height: 844 });
+            await page.goto(storefront(tenant));
+            await expect(page.locator(`[data-test="header"][data-pattern="${pattern}"]`)).toBeVisible();
+            await expect(page.getByTestId('cart-link')).toBeVisible();
+            await expectNoOverflow(page, `${pattern} 390px`);
+
+            // 狭い画面で案内を開け閉めにする形は、開くと店のメニューが出る（JS が無くても <details> で開く）
+            const menu = page.getByTestId('menu');
+            if (await menu.isVisible()) {
+                await menu.locator('summary').click();
+                await expect(menu.getByTestId('menu-item').first()).toBeVisible();
+                await expectNoOverflow(page, `${pattern} 390px のメニューを開いた`);
+            } else {
+                await expect(page.getByTestId('menu-item').first()).toBeVisible();
+            }
+            if (process.env.E2E_SCREENSHOTS) {
+                await page.screenshot({ path: `test-results/screens/header-${theme}-${pattern}-390.png` });
+            }
+
+            await page.setViewportSize({ width: 1440, height: 900 });
+            await page.goto(storefront(tenant));
+            await expect(page.getByTestId('cart-link')).toBeVisible();
+            expect(await overflow(page)).toBeLessThanOrEqual(1440);
+            if (process.env.E2E_SCREENSHOTS) {
+                await page.screenshot({ path: `test-results/screens/header-${theme}-${pattern}-1440.png` });
+            }
         }
     });
 }

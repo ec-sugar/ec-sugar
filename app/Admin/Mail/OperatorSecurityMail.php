@@ -55,6 +55,9 @@ final class OperatorSecurityMail extends Mailable implements ShouldBeEncrypted
     /** AI エージェントの鍵を作った（本人へ。ADR 0100） */
     public const string AGENT_TOKEN_ISSUED = 'agent_token_issued';
 
+    /** 決めた接続元の外から、合ったパスキー・回復用のコード・登録のリンクが使われた（断った。ADR 0119） */
+    public const string OUTSIDE_ATTEMPT = 'outside_attempt';
+
     public const array SUBJECTS = [
         self::CODES_ISSUED => '[EC-SUGAR] 回復用のコードを作り直しました',
         self::CODE_USED => '[EC-SUGAR] 回復用のコードが使われました',
@@ -68,6 +71,7 @@ final class OperatorSecurityMail extends Mailable implements ShouldBeEncrypted
         self::PASSKEY_REMOVED => '[EC-SUGAR] パスキーが削除されました',
         self::NEW_LOCATION_LOGIN => '[EC-SUGAR] いつもと違う場所から管理画面にログインがありました',
         self::AGENT_TOKEN_ISSUED => '[EC-SUGAR] AI エージェントのアクセスキーが作られました',
+        self::OUTSIDE_ATTEMPT => '[EC-SUGAR] 許可していない接続元から、あなたのアカウントが使われようとしました',
     ];
 
     public function __construct(

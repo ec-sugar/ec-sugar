@@ -14,11 +14,17 @@ import SectionWireframe from './SectionWireframe.vue';
 // - 1 つのページに置ける数（limit）に届いた種類と、ページの上限（40）に届いたときは足せない
 // - 列の数は画面の幅でなく欄の幅で決める（左の狭い列では 2 列、狭い画面で縦に積んで広くなれば 3 列）
 // - App が足したセクション（ADR 0040。店で「使う」にした App の分だけ届く）は、種類の名前の横に App の名前を添える
+// - 並べる種類は types で絞れる（ページの本文には「全部の画面」の枠のセクションを出さず、枠ではまだ無い枠のセクションだけを出す）
 const props = defineProps({
     schema: { type: Object, required: true },
     page: { type: Object, required: true },
     sections: { type: Array, required: true },
     disabled: { type: Boolean, default: false },
+    // 並べる種類（省くとページに置ける種類のすべて）
+    types: { type: Array, default: null },
+    label: { type: String, default: 'セクションを追加' },
+    hint: { type: String, default: '画像にマウスを重ねると、右のプレビューで確認できます。押すと、選んでいるセクションの後ろに追加します。' },
+    test: { type: String, default: 'add-section' },
 });
 const emit = defineEmits(['add', 'try']);
 
@@ -33,7 +39,7 @@ let leaveTimer = null;
 let trying = null;
 
 const full = computed(() => props.sections.length >= props.page.max_sections);
-const choices = computed(() => props.page.types
+const choices = computed(() => (props.types ?? props.page.types)
     .filter((type) => props.schema[type])
     .map((type) => {
         const spec = props.schema[type];
@@ -152,12 +158,12 @@ const cardClass = (choice, card) => [
 
 <template>
     <div class="flex flex-col gap-3" @keydown.esc="open = false">
-        <AppButton :disabled="disabled || full" :aria-expanded="open" data-test="add-section" @click="toggle">
-            <AppIcon name="plus" />セクションを追加
+        <AppButton :disabled="disabled || full" :aria-expanded="open" :data-test="test" @click="toggle">
+            <AppIcon name="plus" />{{ label }}
         </AppButton>
         <AppText v-if="full" size="xs" tone="soft">1 つのページに置けるのは {{ page.max_sections }} セクションまでです。</AppText>
-        <AppReveal :show="open && !full" class="@container flex flex-col gap-4" data-test="add-section-menu">
-            <AppText size="xs" tone="soft">画像にマウスを重ねると、右のプレビューで確認できます。押すと、選んでいるセクションの後ろに追加します。</AppText>
+        <AppReveal :show="open && !full" class="@container flex flex-col gap-4" :data-test="`${test}-menu`">
+            <AppText size="xs" tone="soft">{{ hint }}</AppText>
             <div v-for="choice in choices" :key="choice.type" role="group" :aria-labelledby="`add-group-${choice.type}`" class="flex flex-col gap-1.5" :data-test="`add-group-${choice.type}`">
                 <AppText :id="`add-group-${choice.type}`" size="sm" tone="muted">{{ choice.label }}<template v-if="choice.app">（App「{{ choice.app }}」）</template><template v-if="choice.reached">（上限に達しています）</template></AppText>
                 <ul class="grid grid-cols-2 gap-2 @md:grid-cols-3">

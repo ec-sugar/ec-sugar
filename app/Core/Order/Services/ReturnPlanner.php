@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Order\Services;
 
 use App\Core\Discount\Models\CouponRedemption;
+use App\Core\Event\Models\DomainEvent;
 use App\Core\Fulfillment\Enums\FulfillmentStatus;
 use App\Core\Fulfillment\Models\FulfillmentItem;
 use App\Core\GiftCard\Services\GiftCardService;
@@ -287,6 +288,13 @@ final class ReturnPlanner
         /** @var Collection<int, TransactionLine> $lines */
         $lines = TransactionLine::query()->where('transaction_id', $transaction->id)->orderBy('position')->get()->keyBy('position');
         $discounts = self::positions(CouponRedemption::query()->where('transaction_id', $transaction->id)->where('status', '<>', 'released')->value('allocations'));
+
+        // 会員価格（ADR 0079）は使った記録を持たないので、効いた印のイベントの割り振りを読む（会員の値段の明細〔ADR 0114〕には割り振られていないため、額の割合で配らない）
+        if ($discounts === []) {
+            $applied = DomainEvent::query()->where('type', 'order.member_price_applied')->where('aggregate_type', 'transaction')->where('aggregate_id', $transaction->id)->value('payload');
+            $applied = is_string($applied) ? json_decode($applied, true) : $applied;
+            $discounts = self::positions(is_array($applied) ? ($applied['allocations'] ?? null) : null);
+        }
         $points = self::positions(OrderPoints::query()->find($transaction->id)?->allocations);
 
         // 率ごとに、商品とオプションの行の「値段 − 値引き − ポイント」を重みにし、その率の明細の合計から送料の分を引いた額を配る。

@@ -41,10 +41,10 @@ final class SessionController
     }
 
     /**
-     * @return array{id: string, name: string, email: string, role: string}
+     * @return array{id: string, name: string, email: string, role: string, kind: string}
      */
     public static function present(Operator $operator): array
     {
-        return ['id' => $operator->id, 'name' => $operator->name, 'email' => $operator->email, 'role' => $operator->role];
+        return ['id' => $operator->id, 'name' => $operator->name, 'email' => $operator->email, 'role' => $operator->role, 'kind' => $operator->kind];
     }
 }

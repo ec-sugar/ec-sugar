@@ -57,11 +57,11 @@ final class AutomaticDiscounts
     /**
      * 効かせる値引きを 1 つ決める。照らすのに要る数（使った数・1 人の回数・カテゴリ）は 1 度にまとめて読み、割引ごとにクエリを増やさない
      *
-     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int}>  $lines  今買える行（CartService::couponLines）
+     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int, fixed?: bool}>  $lines  今買える行（CartService::couponLines）
      * @param  Coupon|null  $code  カートに入れたコードのクーポン
      * @param  list<string>  $customerAccountIds  1 人の回数を数える台帳（会員がログインしていれば会員とメールの両方）
-     * @param  Closure(list<array{key: string, listingId: string, amount: int, quantity?: int}>, int, list<string>, bool): int  $totalOf
-     *                                                                                                                                    その行に値引き（額・対象の行・送料無料か）を効かせた時の最終の合計（送料を含む）。読み込み済みの送料の表で、クエリを使わずに計算する
+     * @param  Closure(list<array{key: string, listingId: string, amount: int, quantity?: int, fixed?: bool}>, int, list<string>, bool): int  $totalOf
+     *                                                                                                                                                  その行に値引き（額・対象の行・送料無料か）を効かせた時の最終の合計（送料を含む）。読み込み済みの送料の表で、クエリを使わずに計算する
      * @param  string|null  $memberAccountId  ログインした会員の台帳（会員価格を App に聞く。ADR 0079）
      */
     public function choose(array $lines, ?Coupon $code, array $customerAccountIds, bool $member, Closure $totalOf, ?string $memberAccountId = null): DiscountChoice
@@ -172,8 +172,8 @@ final class AutomaticDiscounts
      * 届いた時のカートは、額が足りなければ対象の最初の行にその額を、数が足りなければ対象の行の 1 点の平均の額でその数を足した形で見積もる
      *
      * @param  list<array{0: Coupon, 1: array{quantity: int|null, amount: int|null, base: int, eligible: list<string>}}>  $shortfalls  今は数か額だけが足りない自動の割引（作った順）
-     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int}>  $lines
-     * @param  Closure(list<array{key: string, listingId: string, amount: int, quantity?: int}>, int, list<string>, bool): int  $totalOf
+     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int, fixed?: bool}>  $lines
+     * @param  Closure(list<array{key: string, listingId: string, amount: int, quantity?: int, fixed?: bool}>, int, list<string>, bool): int  $totalOf
      */
     private function hint(array $shortfalls, array $lines, int $appliedValue, Closure $totalOf): ?string
     {
@@ -212,9 +212,9 @@ final class AutomaticDiscounts
     /**
      * 届いた時のカートの見積もり（対象の最初の行に、足りない額か「1 点の平均 × 足りない数」を足す）
      *
-     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int}>  $lines
+     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int, fixed?: bool}>  $lines
      * @param  array{quantity: int|null, amount: int|null, base: int, eligible: list<string>}  $short
-     * @return list<array{key: string, listingId: string, amount: int, quantity?: int}>
+     * @return list<array{key: string, listingId: string, amount: int, quantity?: int, fixed?: bool}>
      */
     private static function reached(array $lines, array $short): array
     {

@@ -23,6 +23,7 @@ import ThemeCard from '../components/ui/ThemeCard.vue';
 // - 下に「ほかのテーマ」: 入っているテーマの札。「試しに編集する」（そのテーマの下書きをページの編集の画面で。ショップには出ない）と
 //   「このテーマにする」（…/shop-settings/theme。替える前に、写せないセクションのある自由なページを通知する）
 // - 変えるのは運用の段階から（閲覧だけの人にはボタンを出さない。守るのはサーバー）
+// - 使えない子テーマ（親テーマが入っていない・親のバージョンが対応する範囲の外など）は、理由を出して操作のボタンを出さない（選び替えはサーバーも断る）
 const props = defineProps({ tenant: { type: String, required: true } });
 
 const list = ref(null);
@@ -183,13 +184,17 @@ async function choose(theme) {
             <ul v-else class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 <li v-for="theme in others" :key="theme.name" class="flex" :data-test="`theme-${theme.name}`">
                     <ThemeCard :label="theme.label" :version="theme.version" :screenshot="theme.screenshot" class="w-full">
+                        <AppText v-if="theme.parent" size="sm" tone="soft" data-test="theme-parent">「{{ theme.parent }}」を親テーマにした子テーマです</AppText>
+                        <AppNotice v-if="theme.unavailable" tone="warning" :live="false" data-test="theme-unavailable">
+                            <span>このテーマは今は使えません。{{ theme.unavailable }}</span>
+                        </AppNotice>
                         <AppNotice v-if="switching === theme.name && impact.length > 0" tone="warning" :live="false" data-test="theme-impact">
                             <span>このテーマに切り替えると、次のページのセクションの一部は新しいテーマへコピーできません（テーマ固有のセクションのため）。基本のセクションはコピーします。コピーできないセクションは前のテーマに残り、前のテーマに戻せば元に戻ります。</span>
                             <ul>
                                 <li v-for="page in impact" :key="page.id" data-test="theme-impact-page">「{{ page.title }}」（/pages/{{ page.slug }}）: コピーできないセクション {{ page.dropped }} 個・コピーするセクション {{ page.copied }} 個</li>
                             </ul>
                         </AppNotice>
-                        <template v-if="canEdit" #actions>
+                        <template v-if="canEdit && !theme.unavailable" #actions>
                             <AppButton size="sm" :to="editorLink(theme.name)" data-test="try-theme">試しに編集する</AppButton>
                             <ConfirmButton
                                 label="このテーマにする"

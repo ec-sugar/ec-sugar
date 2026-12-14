@@ -7,6 +7,7 @@ namespace App\Admin\Http\Controllers\Auth;
 use App\Admin\Http\Middleware\EnsureOperatorIsActive;
 use App\Admin\Models\Operator;
 use App\Admin\Models\OperatorEnrollment;
+use App\Admin\Services\AdminEntrance;
 use App\Admin\Services\AuditLog;
 use App\Admin\Services\OperatorEmailRecovery;
 use App\Admin\Services\OperatorEnrollments;
@@ -54,16 +55,18 @@ final class EnrollmentController
             throw ValidationException::withMessages(['token' => '登録用のリンクが無効か、期限が切れています。']);
         }
 
+        // 先に運営を確かめる（外から使われた運営のリンクで、セッションを作り直さない。答えを無効なリンクの時とそろえる）
+        $operator = $this->operatorOf($enrollment, $request);
         $request->session()->regenerate();
         $request->session()->put(self::SESSION_KEY, $enrollment->id);
 
         // バージョンは登録用のリンクを確かめた後にだけ返す（誰でも見られる所に出すと、狙う弱さのバージョンを教えることになる）
-        return response()->json(['operator' => SessionController::present($this->operatorOf($enrollment)), 'system' => SystemVersion::present()]);
+        return response()->json(['operator' => SessionController::present($operator), 'system' => SystemVersion::present()]);
     }
 
     public function options(Request $request, GenerateRegistrationOptions $generate): JsonResponse
     {
-        $operator = $this->operatorOf($this->current($request));
+        $operator = $this->operatorOf($this->current($request), $request);
         $options = $generate($operator);
         $request->session()->put('passkey.registration_options', WebAuthn::toJson($options));
 
@@ -74,7 +77,7 @@ final class EnrollmentController
     {
         $name = $request->validate(['name' => ['required', 'string', 'max:100']])['name'];
         $enrollmentId = $this->current($request)->id;
-        $operator = $this->operatorOf($this->current($request));
+        $operator = $this->operatorOf($this->current($request), $request);
         $before = $operator->passkeys()->count();
 
         $passkey = $this->ceremony->run($request, 'operator.enrollment_failed', $operator,
@@ -117,9 +120,18 @@ final class EnrollmentController
         return $enrollment;
     }
 
-    private function operatorOf(OperatorEnrollment $enrollment): Operator
+    private function operatorOf(OperatorEnrollment $enrollment, Request $request): Operator
     {
         $operator = $enrollment->operator()->first();
+
+        // 運営のアカウントのパスキーは、決めた接続元からしか登録できない（入口を開いた形でも。回復の出口もここ。ADR 0119）
+        if ($operator !== null && $operator->isActive() && ! AdminEntrance::allows($operator, $request->ip())) {
+            // 合ったリンクが外から使われた: 答えは無効なリンクと同じだが、記録にはその運営と理由を残す
+            $this->audit->record('operator.enrollment_rejected', $operator, ['reason' => 'source'], ip: $request->ip());
+            app(OperatorSecurityNotices::class)->blockedOutside($operator, OperatorSecurityNotices::WHAT_LINK);
+
+            throw ValidationException::withMessages(['token' => '登録用のリンクが無効か、期限が切れています。']);
+        }
 
         if ($operator === null || ! $operator->isActive()) {
             throw ValidationException::withMessages(['token' => '登録用のリンクが無効か、期限が切れています。']);

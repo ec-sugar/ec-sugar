@@ -31,6 +31,7 @@ import favorites from './favorites.js';
 import giftCards from './gift-cards.js';
 import gifts from './gifts.js';
 import listings from './listings.js';
+import memberGroups from './member-groups.js';
 import memberRanks from './member-ranks.js';
 import newsletter from './newsletter.js';
 import orders from './orders.js';
@@ -55,7 +56,7 @@ import subscriptions from './subscriptions.js';
 import tickets from './tickets.js';
 import wrapping from './wrapping.js';
 
-const CONTENT = { setup, payments, listings, orders, customers, coupons, sales, subscriptions, booking, gifts, 'gift-cards': giftCards, preorder, lottery, 'age-check': ageCheck, wrapping, tickets, downloads, 'sale-period': salePeriod, bundle, 'purchase-limits': purchaseLimits, 'product-faq': productFaq, 'product-feed': productFeed, 'product-reviews': productReviews, 'shipping-csv': shippingCsv, restock, 'shop-notify': shopNotify, contact, newsletter, 'cart-reminder': cartReminder, 'catalog-sort': catalogSort, line, blog, favorites, recommendations, referral, 'member-ranks': memberRanks, design, seo, apps, access, agents, faq };
+const CONTENT = { setup, payments, listings, orders, customers, coupons, sales, subscriptions, booking, gifts, 'gift-cards': giftCards, preorder, lottery, 'age-check': ageCheck, wrapping, tickets, downloads, 'sale-period': salePeriod, bundle, 'purchase-limits': purchaseLimits, 'product-faq': productFaq, 'product-feed': productFeed, 'product-reviews': productReviews, 'shipping-csv': shippingCsv, restock, 'shop-notify': shopNotify, contact, newsletter, 'cart-reminder': cartReminder, 'catalog-sort': catalogSort, line, blog, favorites, recommendations, referral, 'member-ranks': memberRanks, 'member-groups': memberGroups, design, seo, apps, access, agents, faq };
 
 // 説明のページ（目次の順）。中身の無いページは節が空（テストが落とす）。plugin は App の画面の説明のページの App の名前（無ければ null）
 export const HELP_ARTICLES = HELP_PAGES.map((page) => ({ ...page, plugin: CONTENT[page.key]?.plugin ?? null, sections: CONTENT[page.key]?.sections ?? [] }));

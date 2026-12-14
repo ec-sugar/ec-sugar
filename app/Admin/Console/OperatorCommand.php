@@ -21,12 +21,13 @@ use Illuminate\Support\Facades\DB;
  * 運営アカウントの管理（ADR 0013）。アカウントの作成は CLI だけでできる。登録トークンは CLI のほか、オーナーがメンバーの画面で（スタッフの分）、本人が回復用のコードで（ADR 0038）出せる。
  *
  *   php artisan operator create   hana@example.com --name=Hana   作成して登録 URL を出す
+ *   php artisan operator create   ten@example.com --name=店主 --shop=shop1   店の人（ADR 0116）を、その店の店のオーナーとして作る
  *   php artisan operator enroll   hana@example.com [--revoke]    パスキーを失くしたとき。--revoke で既存のパスキーを全部消す
  *   php artisan operator disable  hana@example.com               止める（次のリクエストで締め出される）
  *   php artisan operator enable   hana@example.com
  *   php artisan operator list
  *   php artisan operator role     hana@example.com owner        役割（owner / staff。ADR 0024）
- *   php artisan operator grant    staff@example.com shop1 operate  店ごとの権限（read / operate / money / none）
+ *   php artisan operator grant    staff@example.com shop1 operate  店ごとの権限（read / operate / money / owner〔店のオーナー〕/ none）
  *
  * 登録 URL は表示したこの端末にしか出ない。チャットやメールに貼らず、本人が開く。
  */
@@ -39,8 +40,9 @@ final class OperatorCommand extends Command
         {action : create | enroll | disable | enable | list | role | grant}
         {email? : 運営のメールアドレス}
         {value? : role のとき owner / staff、grant のときテナントの ID}
-        {level? : grant のとき read / operate / money / none}
+        {level? : grant のとき read / operate / money / owner / none}
         {--name= : 表示名（create のとき）}
+        {--shop= : create のとき、店の人（ADR 0116）としてこの店の店のオーナーで作る}
         {--revoke : enroll のとき、登録済みのパスキーをすべて削除する}';
 
     protected $description = '管理画面のメンバーの作成・登録トークンの発行・停止';
@@ -82,6 +84,12 @@ final class OperatorCommand extends Command
                     $this->error('そのメールアドレスのメンバーはもういます（パスキーの再発行は enroll）');
 
                     return self::FAILURE;
+                }
+
+                $shop = $this->option('shop');
+
+                if ($shop !== null) {
+                    return $this->createShopPerson($name, $email, (string) $shop, $issuer, $enrollments, $audit, $access);
                 }
 
                 // 有効なオーナーが 1 人もいなければオーナーにする（入れたばかりのサーバーの最初の運営。スタッフのままだと何も見えない）。
@@ -206,6 +214,35 @@ final class OperatorCommand extends Command
     private function find(string $email): ?Operator
     {
         return Operator::query()->whereEmail($email)->first();
+    }
+
+    /**
+     * 店の人（ADR 0116）を、その店の店のオーナーとして作る。運営の役割は持たない（スタッフに固定。DB の制約）。
+     * 作るのと店のオーナーにするのは 1 つのトランザクション（途中で止まって、どの店にも入れない店の人を残さない）
+     */
+    private function createShopPerson(string $name, string $email, string $shop, string $issuer, OperatorEnrollments $enrollments, AuditLog $audit, OperatorAccess $access): int
+    {
+        $tenant = Tenant::query()->find($shop);
+
+        if ($tenant === null) {
+            $this->error('テナントが見つかりません');
+
+            return self::FAILURE;
+        }
+
+        $tenantId = (string) $tenant->getTenantKey();
+        $operator = DB::connection((new Operator)->getConnectionName())->transaction(static function () use ($name, $email, $tenantId, $issuer, $audit, $access): Operator {
+            $operator = new Operator(['name' => $name, 'email' => $email]);
+            $operator->forceFill(['kind' => Operator::KIND_SHOP, 'role' => 'staff'])->save();
+            $audit->record('operator.created', $operator, ['by' => $issuer, 'role' => 'staff', 'kind' => Operator::KIND_SHOP]);
+            $access->grant($operator, $tenantId, 'owner', $issuer);
+
+            return $operator;
+        });
+        $this->info("店の人 {$operator->email} を {$tenantId} の店のオーナーとして作りました");
+        $this->printEnrollment($enrollments->issue($operator, $issuer));
+
+        return self::SUCCESS;
     }
 
     /**

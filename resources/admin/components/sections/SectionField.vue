@@ -11,6 +11,7 @@ import ChoicePills from '../ui/ChoicePills.vue';
 import PhotoPicker from './PhotoPicker.vue';
 import RichTextEditor from './RichTextEditor.vue';
 import SectionHtmlField from './SectionHtmlField.vue';
+import SectionLinkField from './SectionLinkField.vue';
 
 // セクションの欄 1 つ（ADR 0028 区切り 2b）。欄の種類（テーマの theme.json の宣言）ごとに入力の形を変える。
 // 長さや数の上限は宣言の max（サーバーも同じ上限で確認する）。誤りは道筋（sections.hero.values.heading など）で受け取る
@@ -78,9 +79,8 @@ const chosenCategories = computed({
         <AppTextarea v-model="model" :rows="spec.max > 100 ? 3 : 2" :maxlength="spec.max" :disabled="disabled" :aria-invalid="!!error" :data-test="test" />
     </AppField>
 
-    <AppField v-else-if="spec.type === 'link'" :label="spec.label" optional :hint="spec.help ?? 'ショップ内のページ（/products など）か、「https」で始まる URL'" :error="error">
-        <AppInput v-model="model" maxlength="500" inputmode="url" :disabled="disabled" :aria-invalid="!!error" :data-test="test" />
-    </AppField>
+    <!-- リンクの欄: 行き先を一覧から選ぶか、パス・URL をそのまま打つ。保存する値と確認は今までどおり -->
+    <SectionLinkField v-else-if="spec.type === 'link'" v-model="model" :spec="spec" :error="error" :disabled="disabled" :test="test" />
 
     <AppField v-else-if="spec.type === 'choice'" :label="spec.label" optional :hint="spec.help" :error="error">
         <AppSelect v-model="model" :disabled="disabled" :data-test="test">

@@ -11,9 +11,18 @@ use App\Core\Listing\Enums\ListingStatus;
 use App\Core\Listing\Enums\Pricing;
 use App\Core\Listing\Models\Listing;
 use App\Core\Listing\Models\Seller;
+use App\Core\Plugin\Contracts\ListingPanelFieldsFor;
+use App\Core\Plugin\Contracts\ListingPanelHandler;
+use App\Core\Plugin\Manifest\AppManifest;
+use App\Core\Plugin\Manifest\SettingSpec;
+use App\Core\Plugin\Manifest\SettingType;
+use App\Core\Plugin\PluginDefinition;
+use App\Core\Plugin\PluginRegistry;
 use App\Core\Plugin\Services\PluginStates;
+use ArrayObject;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 use Tests\Support\OperatorSession;
 use Tests\Support\WithTenants;
 use Tests\TestCase;
@@ -21,7 +30,8 @@ use Tests\TestCase;
 /**
  * 管理画面の商品の画面の App の欄（ADR 0050）と、定期便の欄（定期でも買える・周期・値引き）。
  * 出すのはこの店で使っている App のうち欄を持つものだけ。読むのは閲覧、保存は運用から。使っていない・欄の無い App は 404、
- * 形の誤りは欄の名前つきの 422。保存は subscription_plans に、変えた値だけのイベントを同じトランザクションで残す。ほかの店の商品は見えない
+ * 形の誤りは欄の名前つきの 422。保存は subscription_plans に、変えた値だけのイベントを同じトランザクションで残す。ほかの店の商品は見えない。
+ * 欄を商品ごとに決める係（ListingPanelFieldsFor）は、表示も保存の確かめも同じ商品ごとの欄で、上限も同じ
  */
 final class ListingAppsAdminTest extends TestCase
 {
@@ -34,8 +44,6 @@ final class ListingAppsAdminTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        // 欄の例は定期便の App（公開用の 1.0 の木には入らない。ADR 0098）。欄の口そのものは、ほかの App の欄のテストも確かめる
-        $this->requiresApps('subscription');
         $this->configureAdminHost();
         $this->tenant('lpa');
         $this->tenant('lpb');
@@ -49,6 +57,8 @@ final class ListingAppsAdminTest extends TestCase
 
     public function test_the_subscription_panel_appears_only_when_the_app_is_in_use_and_saves_with_an_event(): void
     {
+        // 欄の例は定期便の App（公開用の 1.0 の木には入らない。ADR 0098）。欄の口そのものは、下の商品ごとの欄のテストとほかの App の欄のテストも確かめる
+        $this->requiresApps('subscription');
         [$owner] = $this->enrolledOperator();
         $listing = $this->listing('lpa');
         $path = "/api/tenants/lpa/listings/{$listing}/apps";
@@ -101,6 +111,8 @@ final class ListingAppsAdminTest extends TestCase
 
     public function test_wrong_values_are_refused_with_the_field_name(): void
     {
+        // 欄の例は定期便の App（公開用の 1.0 の木には入らない。ADR 0098）。欄の口そのものは、下の商品ごとの欄のテストとほかの App の欄のテストも確かめる
+        $this->requiresApps('subscription');
         $this->enrolledOperator();
         $this->use('lpa', 'subscription');
         $listing = $this->listing('lpa');
@@ -132,6 +144,8 @@ final class ListingAppsAdminTest extends TestCase
 
     public function test_apps_without_a_panel_unknown_apps_and_other_shops_listings_are_not_found(): void
     {
+        // 欄の例は定期便の App（公開用の 1.0 の木には入らない。ADR 0098）。欄の口そのものは、下の商品ごとの欄のテストとほかの App の欄のテストも確かめる
+        $this->requiresApps('subscription');
         $this->enrolledOperator();
         $this->use('lpa', 'subscription');
         $this->use('lpa', 'faq');
@@ -153,6 +167,8 @@ final class ListingAppsAdminTest extends TestCase
 
     public function test_read_only_staff_see_the_panel_but_cannot_save_and_operators_can(): void
     {
+        // 欄の例は定期便の App（公開用の 1.0 の木には入らない。ADR 0098）。欄の口そのものは、下の商品ごとの欄のテストとほかの App の欄のテストも確かめる
+        $this->requiresApps('subscription');
         $this->use('lpa', 'subscription');
         $listing = $this->listing('lpa');
         $path = "/api/tenants/lpa/listings/{$listing}/apps";
@@ -170,6 +186,66 @@ final class ListingAppsAdminTest extends TestCase
         app(OperatorAccess::class)->grant($operator, 'lpa', 'operate', 'test');
         $this->send('PUT', "{$path}/subscription", ['values' => self::ON])->assertOk();
         $this->inside('lpa', fn () => $this->assertSame($operator->actor(), DomainEvent::query()->where('type', 'subscription.plan_updated')->sole()->actor));
+    }
+
+    public function test_a_panel_that_decides_its_fields_per_listing_shows_and_checks_the_same_fields(): void
+    {
+        $this->enrolledOperator();
+        $written = new ArrayObject;
+        app(PluginRegistry::class)->register(new PluginDefinition(
+            name: 'panel-sample', title: '見本の欄', description: '', pluginApi: PluginRegistry::API_VERSION,
+            listingPanel: new class($written) implements ListingPanelFieldsFor, ListingPanelHandler
+            {
+                /** @param ArrayObject<int, array<string, mixed>> $written */
+                public function __construct(private readonly ArrayObject $written) {}
+
+                public function fields(): array
+                {
+                    return [new SettingSpec(key: 'common', type: SettingType::Toggle, label: '商品に依らない欄')];
+                }
+
+                public function fieldsFor(Listing $listing): array
+                {
+                    // 商品名の数だけ欄を出す（「多すぎ」は上限を越える）
+                    $count = $listing->title === '多すぎ' ? AppManifest::MAX_SETTINGS + 1 : mb_strlen($listing->title);
+
+                    return array_map(static fn (int $i): SettingSpec => new SettingSpec(key: "f{$i}", type: SettingType::Text, label: "欄 {$i}", pattern: '[0-9]{1,3}', max: 3), range(1, $count));
+                }
+
+                public function read(Listing $listing): array
+                {
+                    return [];
+                }
+
+                public function note(Listing $listing): ?string
+                {
+                    return null;
+                }
+
+                public function write(Listing $listing, array $values, string $actor): void
+                {
+                    $this->written[] = $values;
+                }
+            },
+        ));
+        $this->use('lpa', 'panel-sample');
+        [$one, $three, $many] = $this->inside('lpa', fn (): array => array_map(static fn (string $title): string => Listing::create(['seller_id' => Seller::query()->value('id'), 'kind' => 'product', 'title' => $title, 'unit_amount' => 1800, 'status' => ListingStatus::Active])->id, ['豆', 'コーヒ', '多すぎ']));
+
+        // 表示は商品ごとの欄（fields() の欄は出さない）
+        $this->assertSame(['f1'], array_column($this->send('GET', "/api/tenants/lpa/listings/{$one}/apps")->assertOk()->json('apps.0.fields'), 'key'));
+        $this->assertSame(['f1', 'f2', 'f3'], array_column($this->send('GET', "/api/tenants/lpa/listings/{$three}/apps")->assertOk()->json('apps.0.fields'), 'key'));
+
+        // 保存の確かめも同じ欄で: ほかの商品の欄・商品に依らない欄は断り、その商品の欄は形を確かめて全部そろえて渡す
+        $this->send('PUT', "/api/tenants/lpa/listings/{$one}/apps/panel-sample", ['values' => ['f2' => '1']])->assertUnprocessable()->assertJsonValidationErrors('values');
+        $this->send('PUT', "/api/tenants/lpa/listings/{$one}/apps/panel-sample", ['values' => ['common' => true]])->assertUnprocessable()->assertJsonValidationErrors('values');
+        $this->send('PUT', "/api/tenants/lpa/listings/{$three}/apps/panel-sample", ['values' => ['f2' => 'abcd']])->assertUnprocessable()->assertJsonValidationErrors('values.f2');
+        $this->send('PUT', "/api/tenants/lpa/listings/{$three}/apps/panel-sample", ['values' => ['f2' => '12']])->assertOk();
+        $this->assertSame([['f1' => null, 'f2' => '12', 'f3' => null]], $written->getArrayCopy());
+
+        // 商品ごとの欄にも核の上限（MAX_SETTINGS）は効く（App の作り間違いとして止める）
+        $this->withoutExceptionHandling();
+        $this->expectException(LogicException::class);
+        $this->send('GET', "/api/tenants/lpa/listings/{$many}/apps");
     }
 
     private function use(string $tenant, string $plugin): void

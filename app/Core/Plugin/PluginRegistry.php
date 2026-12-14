@@ -7,10 +7,13 @@ namespace App\Core\Plugin;
 use App\Core\Plugin\Manifest\AppManifest;
 use App\Core\Plugin\Manifest\InvalidAppManifestException;
 use App\Core\Plugin\Manifest\PackageManifest;
+use App\Core\Plugin\Manifest\SettingSpec;
+use App\Core\Plugin\Manifest\SettingType;
 use App\Core\Plugin\Sections\AppSection;
 use Illuminate\Support\Facades\View;
 use InvalidArgumentException;
 use JsonException;
+use LogicException;
 
 /**
  * 入っているプラグインの登録簿（ADR 0025）。プラグイン API のバージョンが合わないプラグインは受け付けない（更新でプラグインが壊れたまま動かさない）
@@ -86,10 +89,18 @@ final class PluginRegistry
             throw new InvalidArgumentException("プラグイン {$plugin->name}: 会員の特典の口は {$this->memberBenefitsPlugin()->name} が持っています");
         }
 
+        // 会員の値段の口（ADR 0114）も 1 つの App だけ（同じ会員に 2 つの卸価格を出さない）
+        if ($plugin->memberPricing !== null && $this->memberPricingPlugin() !== null) {
+            throw new InvalidArgumentException("プラグイン {$plugin->name}: 会員の値段の口は {$this->memberPricingPlugin()->name} が持っています");
+        }
+
         // ショップの一覧の並びと絞り込みの口も 1 つの App だけ（一覧に並べ替えと絞り込みを 2 組並べない）
         if ($plugin->catalogBrowse !== null && $this->catalogBrowsePlugin() !== null) {
             throw new InvalidArgumentException("プラグイン {$plugin->name}: 一覧の並びと絞り込みの口は {$this->catalogBrowsePlugin()->name} が持っています");
         }
+
+        $this->checkShopNotices($plugin);
+        $this->checkShopLinks($plugin);
 
         $this->plugins[$plugin->name] = $plugin->manifest === null ? $plugin->withApp(AppManifest::none()) : $this->withManifest($plugin, $plugin->manifest);
 
@@ -106,6 +117,60 @@ final class PluginRegistry
             if (! in_array($path, $paths, true)) {
                 config(['tenancy.migration_parameters.--path' => [...$paths, $path]]);
             }
+        }
+    }
+
+    /**
+     * 店への通知の種類の宣言（ADR 0115）: 名前は宣言した App の名前で始まる（ほかの App の種類を名乗らない）・1 つの App で 5 個まで・同じ名前を 2 つ持たない
+     */
+    private function checkShopNotices(PluginDefinition $plugin): void
+    {
+        if (count($plugin->shopNotices) > ShopNoticeKind::MAX_PER_APP) {
+            throw new InvalidArgumentException("プラグイン {$plugin->name}: 店への通知の種類は ".ShopNoticeKind::MAX_PER_APP.' 個までです');
+        }
+
+        $seen = [];
+
+        foreach ($plugin->shopNotices as $kind) {
+            if ($kind->plugin !== $plugin->name) {
+                throw new InvalidArgumentException("プラグイン {$plugin->name}: 店への通知の種類は、自分の名前（{$plugin->name}.…）で宣言します");
+            }
+
+            if (isset($seen[$kind->key])) {
+                throw new InvalidArgumentException("プラグイン {$plugin->name}: 店への通知の種類 {$kind->name()} が 2 つあります");
+            }
+
+            $seen[$kind->key] = true;
+        }
+    }
+
+    /**
+     * ショップの入口: 自分の名前で、3 個まで、同じ行き先を 2 つ置かない。/p/ でない入口は自分の検索に載せるページの頭の下だけ
+     */
+    private function checkShopLinks(PluginDefinition $plugin): void
+    {
+        if (count($plugin->shopLinks) > ShopLink::MAX_PER_APP) {
+            throw new InvalidArgumentException("プラグイン {$plugin->name}: ショップの入口は ".ShopLink::MAX_PER_APP.' 個までです');
+        }
+
+        $seen = [];
+
+        foreach ($plugin->shopLinks as $link) {
+            if ($link->plugin !== $plugin->name) {
+                throw new InvalidArgumentException("プラグイン {$plugin->name}: ショップの入口は、自分の名前の ShopLink で宣言します");
+            }
+
+            $prefix = $link->prefix();
+
+            if ($prefix !== null && $prefix !== $plugin->shopPages?->prefix()) {
+                throw new InvalidArgumentException("プラグイン {$plugin->name}: ショップの入口 {$link->path} は、自分の /p/{$plugin->name} の下か、自分の検索に載せるページの頭の下だけです");
+            }
+
+            if (isset($seen[$link->path])) {
+                throw new InvalidArgumentException("プラグイン {$plugin->name}: ショップの入口 {$link->path} が 2 つあります");
+            }
+
+            $seen[$link->path] = true;
         }
     }
 
@@ -283,6 +348,20 @@ final class PluginRegistry
     }
 
     /**
+     * 会員の値段の口（ADR 0114）を持つ App（入っていなければ null）
+     */
+    public function memberPricingPlugin(): ?PluginDefinition
+    {
+        foreach ($this->plugins as $plugin) {
+            if ($plugin->memberPricing !== null) {
+                return $plugin;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * ショップの一覧の並びと絞り込みの口を持つ App（入っていなければ null）
      */
     public function catalogBrowsePlugin(): ?PluginDefinition
@@ -294,6 +373,52 @@ final class PluginRegistry
         }
 
         return null;
+    }
+
+    /**
+     * 入っている App が宣言した店への通知の種類（ADR 0115。名前 => 宣言。App の名前の順、App の中は宣言の順）
+     *
+     * @return array<string, ShopNoticeKind>
+     */
+    public function shopNoticeKinds(): array
+    {
+        $out = [];
+
+        foreach ($this->all() as $plugin) {
+            foreach ($plugin->shopNotices as $kind) {
+                $out[$kind->name()] = $kind;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * App の設定の項目（マニフェストの宣言と、通知を受ける App なら宣言された店への通知の種類ごとの切り替え。ADR 0115）。
+     * 足す切り替えは秘密でも必須でもなく、既定は「通知する」。名前はマニフェストの項目と重ならない（重なったら作り間違いとして止める）
+     *
+     * @return array<string, SettingSpec>
+     */
+    public function settingsOf(string $name): array
+    {
+        $plugin = $this->get($name);
+        $specs = $plugin->app()->settings;
+
+        if (! $plugin->receivesShopNotices) {
+            return $specs;
+        }
+
+        foreach ($this->shopNoticeKinds() as $kind) {
+            $key = $kind->settingKey();
+
+            if (isset($specs[$key])) {
+                throw new LogicException("プラグイン {$name}: 設定の項目 {$key} が店への通知の種類 {$kind->name()} の切り替えと重なります");
+            }
+
+            $specs[$key] = new SettingSpec($key, SettingType::Toggle, $kind->label, $kind->help, default: true);
+        }
+
+        return $specs;
     }
 
     public function has(string $name): bool

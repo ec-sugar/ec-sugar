@@ -183,7 +183,8 @@ final class CartController
     private function assertAddable(string $listingId, string $variantId): void
     {
         if (($this->catalog->purchasableVariants([$variantId])[$variantId]['listingId'] ?? null) !== $listingId) {
-            throw new CartException('この商品は現在カートに入れられません。');
+            // 値段を隠す相手（店まるごと卸の店。ADR 0114）には、店の案内の文で断る
+            throw new CartException($this->catalog->hidesPrices() ? $this->catalog->hiddenPriceRefusal() : 'この商品は現在カートに入れられません。');
         }
     }
 

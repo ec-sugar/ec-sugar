@@ -9,6 +9,7 @@ use App\Admin\Models\Operator;
 use App\Admin\Services\AuditLog;
 use App\Core\Plugin\Services\AppSectionCatalog;
 use App\Core\Section\Models\ShopPage;
+use App\Core\Section\PageLayout;
 use App\Core\Section\PageSpec;
 use App\Core\Section\PageTemplates;
 use App\Core\Section\SectionSchema;
@@ -34,6 +35,8 @@ use Illuminate\Validation\Rule;
  * 読むのは閲覧、変えるのは運用（EnterTenant の既定）。
  *
  * - /themes/{テーマ}/pages/{ページ}: ページの区画の並び（ADR 0039。足す・消す・並べ替え・パターン）。編集の画面（区切り 2）が使う。
+ *   外枠の区画（お知らせの帯・フッターなど）は種類の宣言に位置（layout）を付けて出し、自由なページではトップの下書きの外枠の区画を layout で渡す。
+ *   自由なページの保存は、その直した値 layout もいっしょに受け、同じ改訂でトップの並びの該当の区画だけを差し替える
  *   中身を入れるのはこの口だけ（前の「種類 => 値」の口 …/content は で外した。今の形の読み書きは、コマンドと見本の店のために
  *   ThemeContentService::saveDraft に残っている）
  * - /themes/{テーマ}/pages/{ページ}/preview: 下書きのプレビューの署名つきのリンク（編集の画面の真ん中の枠）
@@ -78,10 +81,13 @@ final class ThemeContentController
             'revision' => ['required', 'integer', 'min:0'],
             // 中の形は核（SectionValues::validatePage）が宣言どおりに確かめる。ここでは並びであることと数だけ
             'sections' => ['present', 'array', 'list', 'max:'.PageSpec::MAX_SECTIONS],
+            // 全部の画面に共通の区画: 自由なページの編集の画面で直した、トップの外枠の区画。トップでは sections に入れて送るので受けない
+            'layout' => [Rule::prohibitedIf(! $spec->free), 'sometimes', 'array', 'list', 'max:'.PageSpec::MAX_SECTIONS],
         ]);
 
         try {
-            $this->content->savePage($definition->name, $schema, $spec->name, $data['version_id'], (int) $data['revision'], $data['sections'], TenantActor::of($request));
+            $this->content->savePage($definition->name, $schema, $spec->name, $data['version_id'], (int) $data['revision'], $data['sections'], TenantActor::of($request),
+                $this->layout($definition, $schema), $data['layout'] ?? null);
         } catch (StaleThemeVersionException $e) {
             return $this->stale($e);
         }
@@ -206,8 +212,18 @@ final class ThemeContentController
     {
         $schema = $this->apps->schema($theme->schema());
         $version = $this->content->current($theme->name);
+        $layout = $this->layout($theme, $schema);
         // JSON で欄の値が空の対応（{}）になるように
         $object = static fn (array $values): object => (object) $values;
+        $present = static fn (array $sections): array => array_map(static fn (array $s): array => ['values' => $object($s['values']),
+            'blocks' => array_map(static fn (array $b): array => ['type' => $b['type'], 'values' => $object($b['values'])], $s['blocks'])] + $s, $sections);
+        // このページに置ける種類の宣言（自由なページでは核の汎用の区画も）。外枠の区画には位置（layout: top か bottom）
+        $types = $schema->toArrayFor($page);
+        foreach ($layout->positions as $type => $position) {
+            if (isset($types[$type])) {
+                $types[$type]['layout'] = $position;
+            }
+        }
 
         return [
             'theme' => [
@@ -215,8 +231,7 @@ final class ThemeContentController
                 'label' => $theme->label,
                 'active' => $this->themes->forTenant(Tenant::current())->name === $theme->name,
             ],
-            // このページに置ける種類の宣言（自由なページでは核の汎用の区画も）
-            'schema' => (object) $schema->toArrayFor($page),
+            'schema' => (object) $types,
             'page' => $page->toArray(),
             // 自由なページの住所と公開の状態（トップでは null）
             'shop_page' => $this->shopPage($page),
@@ -224,9 +239,9 @@ final class ThemeContentController
             // ページの雛形。このテーマのこのページで、どの区画がどのパターンで入るか（決まった並びのページでは空）
             'templates' => $page->fixed ? [] : PageTemplates::catalog($schema, $page),
             // 下書きの並び（バージョンが無い・まだこのページを保存していなければ、テーマの最初の並びを空の値で）
-            'sections' => array_map(static fn (array $s): array => ['values' => $object($s['values']),
-                'blocks' => array_map(static fn (array $b): array => ['type' => $b['type'], 'values' => $object($b['values'])], $s['blocks'])] + $s,
-                $this->content->draftPage($version, $schema, $page->name)),
+            'sections' => $present($this->content->draftPage($version, $schema, $page->name)),
+            // 自由なページでは、全部の画面に共通の区画（トップの下書きの外枠の区画）。トップでは sections の中にあるので null
+            'layout' => $page->free ? $present($layout->pick($this->content->draftPage($version, $schema, 'home'))) : null,
         ];
     }
 
@@ -245,6 +260,14 @@ final class ThemeContentController
             'status' => $page->status,
             'url' => StorefrontUrls::of(Tenant::current(), route('storefront.page', ['slug' => $page->slug], false)),
         ] : null;
+    }
+
+    /**
+     * 外枠の区画（全部の画面に共通の区画）の判定。部品の有無（SectionResolver::drawsInPage）から核の PageLayout が決める
+     */
+    private function layout(ThemeDefinition $theme, SectionSchema $schema): PageLayout
+    {
+        return PageLayout::of($schema, $this->resolver->drawsInPage($theme));
     }
 
     private function theme(string $name): ThemeDefinition

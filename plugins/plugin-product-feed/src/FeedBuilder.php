@@ -47,6 +47,7 @@ final class FeedBuilder
         'no_photo' => '写真がありません（Google と Meta は写真が要ります）',
         'free' => '0 円の商品は出せません',
         'no_variant' => '販売中の種類がありません',
+        'prices_hidden' => '会員にだけ価格を見せる店です（会員グループの App の「卸の店」。価格の無い商品はフィードに出せません）',
     ];
 
     /** ゲストとして読む窓口（会員だけ・ランクだけの商品を、会員が開いた時もフィードに出さない。ADR 0079） */
@@ -153,6 +154,11 @@ final class FeedBuilder
 
         if ($product === null) {
             return ['items' => [], 'reason' => 'no_variant'];
+        }
+
+        // ゲストに値段を見せない店（店まるごと卸の店。ADR 0114）は、外へ値段を出さない
+        if ($product->card->priceHidden) {
+            return ['items' => [], 'reason' => 'prices_hidden'];
         }
 
         if ($product->photos === []) {

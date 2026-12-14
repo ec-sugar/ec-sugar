@@ -49,14 +49,14 @@ test('テーマを替え、ページの編集の画面で文言を入れて公�
     await expect(page.getByRole('status')).toContainText('ショップのテーマを「公式テーマ 1（kinari）」にしました');
     await expect(page.getByTestId('current-theme').getByTestId('theme-label')).toHaveText('公式テーマ 1（kinari）');
 
-    // 文言（お知らせの帯は 1 つ目、ヒーローは 2 つ目の区画）。少し待つと自動で下書きに保存される
+    // 文言（お知らせの帯は 1 つ目、ヘッダーが 2 つ目、ヒーローは 3 つ目のセクション）。少し待つと自動で下書きに保存される
     await page.getByTestId('open-page-editor').click();
     await expect(page.getByRole('heading', { name: 'トップの編集' })).toBeVisible();
     const preview = page.frameLocator('[data-test="page-preview"]');
     await page.getByTestId('field-0-text').fill('税込 11,000 円以上で送料無料');
     await expect(preview.getByTestId('announcement')).toHaveText('税込 11,000 円以上で送料無料');
-    await page.getByTestId('section-row').nth(1).getByTestId('section-select').click();
-    await page.getByTestId('field-1-heading').fill('毎日に、ちょうどいい定番を。');
+    await page.getByTestId('section-row').nth(2).getByTestId('section-select').click();
+    await page.getByTestId('field-2-heading').fill('毎日に、ちょうどいい定番を。');
     await expect(preview.getByTestId('hero-heading')).toHaveText('毎日に、ちょうどいい定番を。');
     await publishPage(page);
 
@@ -87,10 +87,10 @@ test('ヒーローの写真を置くと店頭のトップに出て、外すと�
     void operator;
     const tenant = makeTenant({ listings: 1, theme: 'kinari' });
     await openEditor(page, tenant);
-    await page.getByTestId('section-row').nth(1).getByTestId('section-select').click();
+    await page.getByTestId('section-row').nth(2).getByTestId('section-select').click();
 
     // 写真の欄から新しく上げると、ショップの写真に入り、そのまま選ばれる
-    const picker = page.getByTestId('field-1-image');
+    const picker = page.getByTestId('field-2-image');
     await picker.getByTestId('photo-open').click();
     await picker.getByTestId('file-input').setInputFiles({ name: 'hero.jpg', mimeType: 'image/jpeg', buffer: await jpeg(page) });
     const preview = picker.getByTestId('media-tile').locator('img');
@@ -129,8 +129,8 @@ test('写真の画面で上げた写真をページの編集の画面で選ぶ�
 
     // ページの編集の画面でヒーローに選んで公開すると、ショップのトップに出る
     await openEditor(page, tenant);
-    await page.getByTestId('section-row').nth(1).getByTestId('section-select').click();
-    const picker = page.getByTestId('field-1-image');
+    await page.getByTestId('section-row').nth(2).getByTestId('section-select').click();
+    const picker = page.getByTestId('field-2-image');
     await picker.getByTestId('photo-open').click();
     await picker.getByTestId('photo-choose').click();
     await expect(picker.getByTestId('media-tile')).toHaveCount(1);
@@ -146,7 +146,7 @@ test('写真の画面で上げた写真をページの編集の画面で選ぶ�
 
     // 外して公開すると、写真は残り、消せるようになる
     await openEditor(page, tenant);
-    await page.getByTestId('section-row').nth(1).getByTestId('section-select').click();
+    await page.getByTestId('section-row').nth(2).getByTestId('section-select').click();
     await picker.getByTestId('photo-clear').click();
     await expect(page.frameLocator('[data-test="page-preview"]').getByTestId('hero-image')).toHaveCount(0);
     await publishPage(page);

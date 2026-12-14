@@ -19,6 +19,12 @@ final class MailRecordCoverageTest extends TestCase
     private const array OPERATOR_MAILS = [
         'app/Admin/Mail/OperationsAlertMail.php',
         'app/Admin/Mail/OperatorSecurityMail.php',
+        // 店の人の招待（ADR 0116）。店の記録でなく、招待を受ける人（まだ店の人でない）へ
+        'app/Admin/Mail/OperatorInvitationMail.php',
+        // 運営の立ち入りの知らせ（ADR 0116）。店の記録でなく、運営の動きを店のオーナーへ
+        'app/Admin/Mail/OperatorShopEntryMail.php',
+        // ショップの申し込みの確認コード（ADR 0118）。店がまだ無い人へ送るので、入れる店の記録が無い
+        'app/Admin/Mail/ShopSignupMail.php',
     ];
 
     public function test_every_shop_mail_carries_the_record_tag_with_its_app_name(): void

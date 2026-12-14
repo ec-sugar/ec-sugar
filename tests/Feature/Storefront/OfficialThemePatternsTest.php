@@ -80,14 +80,15 @@ final class OfficialThemePatternsTest extends TestCase
         $this->assertNotNull($home);
         $this->assertFalse($home->fixed);
 
-        // 置ける種類 × パターンをすべて 1 つずつ、どの欄も埋めて並べる（お知らせの帯は外枠が読むので、ページの区画にはならない）
+        // 置ける種類 × パターンをすべて 1 つずつ、どの欄も埋めて並べる（お知らせの帯は外枠が読むので、ページの区画にはならない）。
+        // ヘッダーも外枠が読み、1 つのページに 1 つまで（パターンの描き分けは OfficialThemePagesTest）
         $sections = $this->inside($tenant, function () use ($schema, $home, $theme): array {
             $fill = $this->filler($schema);
             $sections = [];
 
             foreach ($home->types as $type) {
                 // 核の共通の区画（basic_*）は CoreSectionsTest が 4 テーマで確かめる（ここはテーマの区画）
-                if (str_starts_with($type, 'basic_')) {
+                if (str_starts_with($type, 'basic_') || $type === 'header') {
                     continue;
                 }
 

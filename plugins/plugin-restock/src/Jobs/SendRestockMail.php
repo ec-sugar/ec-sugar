@@ -64,7 +64,7 @@ final class SendRestockMail implements ShouldQueue
         }
 
         // 会員だけ・ランクだけの商品（ADR 0079）は、その相手に見せてよい時だけ知らせる（ゲストの登録・ランクの足りない会員には送らず、メールを消して終える）
-        if ($this->kind === 'restocked' && app(MemberBenefits::class)->hides($row->listing_id, $row->customer_account_id)) {
+        if ($this->kind === 'restocked' && app(MemberBenefits::class)->withholds($row->listing_id, $row->customer_account_id)) {
             RestockRequest::query()->whereKey($row->id)->where('status', $expected->value)->where('token_hash', $row->token_hash)->update(['email' => null, 'email_index' => null, 'mail_token' => null]);
 
             return;

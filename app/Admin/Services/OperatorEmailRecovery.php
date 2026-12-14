@@ -56,7 +56,9 @@ final class OperatorEmailRecovery
         $keys = [
             ['operator-recovery-mail|pair|'.hash_hmac('sha256', $source.'|'.$email, self::key()), self::PAIR_DAILY_LIMIT, 86_400],
             ['operator-recovery-mail|source|'.$source, self::SOURCE_HOURLY_LIMIT, 3600],
-            ['operator-recovery-mail|email|'.hash_hmac('sha256', $email, self::key()), self::EMAIL_DAILY_LIMIT, 86_400],
+            // メールアドレスごとの数は、決めた接続元の中と外で分けて数える（外からの申し込みは運営のアカウントには送らないのに、
+            // 外から数だけ使い切って、中にいる本人の申し込みを止めさせない。ADR 0119）
+            ['operator-recovery-mail|email|'.(AdminEntrance::sourceAllowed($ip) ? 'in' : 'out').'|'.hash_hmac('sha256', $email, self::key()), self::EMAIL_DAILY_LIMIT, 86_400],
         ];
 
         // 先に足してから比べる（同時に頼んでも上限を超えない。第 2 回。核の Throttle で狭い上限から）
@@ -71,7 +73,14 @@ final class OperatorEmailRecovery
     {
         $operator = Operator::query()->whereEmail($email)->whereNull('disabled_at')->first();
 
+        // 運営のアカウントの回復は、決めた接続元からだけ（外からの申し込みには送らない。答えは同じ。ADR 0119）
         if ($operator === null) {
+            return;
+        }
+
+        if (! AdminEntrance::allows($operator, $ip)) {
+            $this->audit->record('operator.recovery_failed', $operator, ['reason' => 'source', 'via' => 'email'], ip: $ip);
+
             return;
         }
 
@@ -98,12 +107,13 @@ final class OperatorEmailRecovery
         }
 
         $browser = bin2hex(random_bytes(32));
-        $result = DB::connection((new OperatorRecoveryRequest)->getConnectionName())->transaction(function () use ($token, $browser): ?array {
+        $result = DB::connection((new OperatorRecoveryRequest)->getConnectionName())->transaction(function () use ($token, $browser, $ip): ?array {
             $row = OperatorRecoveryRequest::query()->where('link_hash', self::hash($token))->whereNull('browser_hash')->whereNull('cancelled_at')
                 ->where('link_expires_at', '>', CarbonImmutable::now())->lockForUpdate()->first();
             $operator = $row === null ? null : Operator::query()->whereKey($row->operator_id)->first();
 
-            if ($row === null || $operator === null || ! $operator->isActive()) {
+            // 運営のアカウントの回復は、リンクを開くのも決めた接続元からだけ（外からは、無いリンクと同じ答えで、何も変えない。ADR 0119）
+            if ($row === null || $operator === null || ! $operator->isActive() || ! AdminEntrance::allows($operator, $ip)) {
                 return null;
             }
 
@@ -148,12 +158,13 @@ final class OperatorEmailRecovery
             return null;
         }
 
-        $result = DB::connection((new OperatorRecoveryRequest)->getConnectionName())->transaction(function () use ($browser, $operatorId): array|CarbonImmutable|null {
+        $result = DB::connection((new OperatorRecoveryRequest)->getConnectionName())->transaction(function () use ($browser, $operatorId, $ip): array|CarbonImmutable|null {
             $operator = Operator::query()->whereKey($operatorId)->lockForUpdate()->first();
             $row = OperatorRecoveryRequest::query()->where('browser_hash', self::hash($browser))->whereNull('used_at')->whereNull('cancelled_at')
                 ->lockForUpdate()->first();
 
-            if ($row === null || $operator === null || ! $operator->isActive() || $row->ready_at === null) {
+            // 外からは受け取れない（申し込みは使わず、パスキーの消せない 24 時間にも入れず、AI エージェントの鍵も切らない。ADR 0119）
+            if ($row === null || $operator === null || ! $operator->isActive() || $row->ready_at === null || ! AdminEntrance::allows($operator, $ip)) {
                 return null;
             }
 

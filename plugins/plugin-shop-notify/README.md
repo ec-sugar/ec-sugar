@@ -25,6 +25,15 @@
 
 同じ知らせを同じ宛先へ 2 回送りません（Webhook と問い合わせの両方で払いを確かめた時など）。
 
+## ほかの App が宣言した通知（ADR 0115）
+
+ほかの App は、店に知らせたい出来事の種類を本体の口（`ShopNoticeKind`）で宣言できます（例: App「会員グループ」の「法人・卸のお申し込みが届いた」）。この App は本体の記録 `plugin.shop_notice` を受けて、Slack か店のメールへ送ります。
+
+- 宣言された種類ごとに、設定に切り替え（「〜が届いたら通知する」。既定は通知する）が並びます。本体が設定の項目に足すので、このマニフェストには書きません
+- 中身は**宣言の固定の件名・件数（「審査待ちのお申し込み: 2 件」など。送る時に数える）・管理画面のその App の画面へのリンクだけ**。出来事の中身（会社名・名前・メール）を載せる口はありません
+- 宣言した App とこの App の両方を使っている店だけ届きます。宣言した App を止めた後に届いた記録は送りません。宣言の外の種類は送りません
+- 送った通知の一覧の「通知」には件名が、1 件の画面には通知した時の件数が出ます。メールの記録の種類は `shop-notify.app` です
+
 ## 守り
 
 - Slack の宛先は `https://hooks.slack.com/services/<英数字>/<英数字>/<英数字>` の形だけ。保存の時にマニフェストの形の決まりで断り、**送る直前にも `ShopNotifySettings::SLACK_URL` でもう一度確かめる**。転送（リダイレクト）は追わず、待つのは 5 秒まで（任意の URL へサーバーから送らせない）
@@ -38,6 +47,7 @@
 | ファイル | 役 |
 |---|---|
 | `database/migrations/…_create_shop_notify_tables.php` | 店の DB の表 `shop_notify_notices`（宛先ごとに 1 行。`kind × dedupe_key × channel` の一意）と `shop_notify_stock_marks`（在庫が少ないと知らせた種類の印） |
+| `database/migrations/…_accept_app_kinds_in_shop_notify_notices.php` | 種類の列を 64 文字に広げ、決まった 4 つか「App の名前.種類」の形だけを受ける CHECK に替える（ADR 0115） |
 | `src/ShopNotifyServiceProvider.php` | 核の知らせ（`PaymentConfirmed`・`PaymentAwaiting`）と記録（取引の段の移り・入庫・在庫の調整）を、名前のある受け手（`EventReceivers`。`shop-notify.*`。落ちたら届け直す・App を止めている間の記録は届けない。ADR 0089）で受けてキューに載せる。App の登録 |
 | `src/ShopNotifySettings.php` | 設定を読む（切り替え・しきい値・宛先。宛先は送る直前に形をもう一度確かめる） |
 | `src/ShopNotices.php` | 中身の材料（個人情報なし）と文、宛先ごとに送って記録する |
@@ -46,6 +56,7 @@
 | `src/Mail/ShopNoticeMail.php` | お店の人へのメール（文字だけ） |
 | `src/ShopNotifyAdminPage.php` | 管理画面の App の画面（送った通知の一覧と 1 件・「テストで 1 通送る」） |
 
+ほかの App が宣言した通知のテストは `tests/Feature/Plugin/ShopNoticeKindsTest.php`（宣言の形・ほかの App の名前を名乗れない・止めた App には届かない・切り替え・文に個人情報が入らない）。
 テストは `tests/Feature/Plugin/ShopNotifyAppTest.php`（宛先の制限と 2 枚目の守り・個人情報が無い・1 回だけ・送れなくても注文が通る・取消は受け付けた注文だけ・在庫の印・使わない店・試しの 1 通と回数の上限と段階）。
 
 ## LINE は候補（今は作らない）

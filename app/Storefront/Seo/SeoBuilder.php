@@ -194,6 +194,11 @@ final class SeoBuilder
             'offers' => $this->offers($product),
         ];
 
+        // 値段を隠す相手（店まるごと卸の店。ADR 0114。検索エンジンはゲストとして読む）には、値段と在庫（Offer）を入れない
+        if ($card->priceHidden) {
+            unset($item['offers']);
+        }
+
         // 品番は種類が 1 つの商品だけ（ADR 0036。種類ごとの品番は種類を選ぶまで決まらない）
         if (! $product->hasVariants()) {
             $sku = Listing::query()->find($card->id)?->sku;

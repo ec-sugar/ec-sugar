@@ -33,12 +33,14 @@ test('区画を足して並べ替えると、下書きのプレビューの順�
     await expect(preview.locator('[data-test="hero"][data-pattern="split"]')).toContainText('新しいヒーロー');
     await expect(page.getByTestId('draft-state')).toHaveText('下書き（まだ公開していません）');
 
-    // 商品の並びを一番上へ（↑ のボタン 4 回）。プレビューの最初の区画が商品の並びになる
+    // 商品の並びを本文の一番上へ（↑ のボタン 3 回。お知らせの帯は「全部の画面」の枠に固定なので越えない）。プレビューの最初の区画が商品の並びになる
     const rail = page.locator('[data-test="section-row"][data-section-type="rail"]');
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 3; i++) {
         await rail.getByRole('button', { name: /を上へ/ }).click();
     }
-    await expect(rows.first()).toHaveAttribute('data-section-type', 'rail');
+    await expect(rail.getByRole('button', { name: /を上へ/ })).toBeDisabled();
+    await expect(rows.first()).toHaveAttribute('data-section-type', 'announcement');
+    await expect(rows.nth(1)).toHaveAttribute('data-section-type', 'rail');
     await expect(preview.locator('[data-section]').first()).toHaveAttribute('data-test', 'rail');
 
     // プレビューで区画を押すと、その区画を左と右で選ぶ（リンクは動かない）
@@ -108,7 +110,8 @@ test('足した区画に見本の文が入っていてプレビューに出る',
 });
 
 // 「この区画を消す」の確かめは、選んでいる区画のもの。消した後に次の区画が選ばれても、その区画の確かめは閉じている
-// （前は開いたまま残り、もう 1 回押すと次の区画まで消えた）。開いたまま別の区画を選ぶ・並べ替えるときも閉じる
+// （前は開いたまま残り、もう 1 回押すと次の区画まで消えた。押した後に閉じるのは確かめのボタンの部品が持つ）。開いたまま別の区画を選ぶと閉じる。
+// 並べ替えても同じ区画への確かめのままで、押すとその区画が消える
 test('区画を消した後に、別の区画の消す確かめが開いていない', async ({ page, operator, makeTenant }) => {
     void operator;
     const tenant = makeTenant({ listings: 1, theme: 'sample' });
@@ -137,13 +140,61 @@ test('区画を消した後に、別の区画の消す確かめが開いてい�
     await rows.nth(2).getByTestId('section-select').click();
     await expect(confirmRemove).toHaveCount(0);
 
-    // 確かめを開いたまま並べ替えると閉じる（選んでいる商品の並びを上へ）
+    // 確かめを開いたまま並べ替えても、選んでいる商品の並びへの確かめのまま。押すと商品の並びが消え、確かめは閉じる
     await remove.click();
     await expect(confirmRemove).toBeVisible();
     await rows.nth(2).getByRole('button', { name: /を上へ/ }).click();
     await expect(rows.nth(1)).toHaveAttribute('data-section-type', 'rail');
+    await confirmRemove.click();
+    await expect(rows).toHaveCount(3);
+    await expect(page.locator('[data-test="section-row"][data-section-type="rail"]')).toHaveCount(0);
     await expect(confirmRemove).toHaveCount(0);
-    await expect(rows).toHaveCount(4);
+
+    // お知らせの帯は「全部の画面」の枠のセクションなので、選んでも削除のボタンが出ない
+    await rows.first().getByTestId('section-select').click();
+    await expect(remove).toHaveCount(0);
+});
+
+// 自動の保存を送っている間に打った値。応答の後も「保存していない変更」として残り、次の自動の保存で送られる
+// （前は、送った値の入れ物をそのまま「保存した形」に写したので、送った後に打った値まで保存済みに数えて、保存しないまま消えていた）
+test('保存を送っている間に打った値は、次の保存で送られる', async ({ page, operator, makeTenant }) => {
+    void operator;
+    const tenant = makeTenant({ listings: 1, theme: 'sample' });
+
+    await page.goto(`/tenants/${tenant.id}/theme`);
+    await page.getByTestId('open-page-editor').click();
+    await expect(page.getByRole('heading', { name: 'トップの編集' })).toBeVisible();
+    const rows = page.getByTestId('section-row');
+    await expect(rows).toHaveCount(5);
+
+    // 1 回目の保存の応答を止めておき、その間に続きを打つ
+    const sent = [];
+    let release;
+    const held = new Promise((resolve) => {
+        release = resolve;
+    });
+    await page.route('**/pages/home/draft', async (route) => {
+        sent.push(route.request().postDataJSON());
+        if (sent.length === 1) await held;
+        await route.continue();
+    });
+
+    await rows.nth(1).getByTestId('section-select').click();
+    const heading = page.getByTestId('field-1-heading');
+    await heading.fill('一回目');
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0].sections[1].values.heading).toBe('一回目');
+    await heading.fill('一回目と続き');
+    release();
+
+    // 2 回目の保存で続きが送られ、読み込み直しても残っている
+    await expect.poll(() => sent.length, { timeout: 10_000 }).toBe(2);
+    expect(sent[1].sections[1].values.heading).toBe('一回目と続き');
+    await expect(page.getByTestId('draft-state')).toHaveText('下書き（まだ公開していません）');
+    await page.unroute('**/pages/home/draft');
+    await page.reload();
+    await rows.nth(1).getByTestId('section-select').click();
+    await expect(page.getByTestId('field-1-heading')).toHaveValue('一回目と続き');
 });
 
 // 「＋ 区画を足す」はワイヤーの絵で選ぶ。絵に指を置く・焦点を当てると、選んでいる区画の後ろに見本の値の区画がプレビューの中へ仮に出て、離れると消える。
@@ -166,8 +217,8 @@ test('区画を足す欄はワイヤーの絵で並び、指を置くとプレ�
     await expect(page.getByTestId('add-hero-split').locator('svg')).toHaveAttribute('data-wireframe', 'hero-split');
     await expect(page.getByTestId('add-rail-default').locator('svg')).toHaveAttribute('data-wireframe', 'products-grid');
     await expect(page.getByRole('button', { name: 'ヒーローの左右', exact: true })).toBeVisible();
-    // お知らせの帯は 1 つまでで、もう置いてあるので押せない
-    await expect(page.getByTestId('add-announcement-default')).toBeDisabled();
+    // お知らせの帯は「全部の画面」の枠のセクションなので、本文の欄には出さない（足すのは枠の中で、まだ無いときだけ）
+    await expect(page.getByTestId('add-announcement-default')).toHaveCount(0);
 
     // 指を置くと、選んでいるお知らせの帯の後ろ（枠の中ではヒーローの前）に、見本の値のヒーロー「左右」が仮に出る
     const trial = preview.locator('[data-sugar-trial-node]');

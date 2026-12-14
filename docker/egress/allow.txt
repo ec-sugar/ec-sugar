@@ -15,6 +15,9 @@ api.line.me
 # 店への知らせの Slack（Incoming Webhook。plugins/plugin-shop-notify。宛先は hooks.slack.com の形だけ）
 hooks.slack.com
 
+# 店の申し込みのボットの確かめ（Cloudflare Turnstile の siteverify。鍵を入れた時だけ。app/Admin/Services/TurnstileCheck.php）
+challenges.cloudflare.com
+
 # 郵便番号から住所を引く（zipcloud。app/Storefront/Postal/ZipcloudPostalLookup.php）
 zipcloud.ibsnet.co.jp
 

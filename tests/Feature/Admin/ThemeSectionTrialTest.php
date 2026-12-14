@@ -112,8 +112,8 @@ final class ThemeSectionTrialTest extends TestCase
 
                         $this->assertSame(200, $response->status(), $where);
                         $this->assertStringContainsString('data-sugar-trial-root', (string) $response->getContent(), $where);
-                        // 外枠が描く種類（お知らせの帯・フッター）だけは描く物が無く、印だけ
-                        $this->assertSame(in_array($type, ['announcement', 'footer'], true), str_contains((string) $response->getContent(), 'data-sugar-trial-frame'), $where);
+                        // 外枠が描く種類（お知らせの帯・ヘッダー・フッター）だけは描く物が無く、印だけ
+                        $this->assertSame(in_array($type, ['announcement', 'header', 'footer'], true), str_contains((string) $response->getContent(), 'data-sugar-trial-frame'), $where);
                     }
                 }
             }

@@ -23,6 +23,29 @@
             },
             "example": { "text": "ここにお知らせを入れます（例: ¥5,000 以上で送料無料）" }
         },
+        "header": {
+            "label": "ヘッダー",
+            "wireframe": "header-standard",
+            "limit": 1,
+            "patterns": {
+                "default": { "label": "案内とロゴを中央に", "wireframe": "header-centered" },
+                "centered": { "label": "ロゴを大きく中央に", "wireframe": "header-centered" },
+                "compact": { "label": "細い 1 行", "wireframe": "header-compact" }
+            },
+            "fields": {
+                "search": { "type": "choice", "label": "商品の検索", "options": { "show": "出す", "hide": "出さない" }, "help": "選ばなければ出します" },
+                "account": { "type": "choice", "label": "ログイン・マイページ", "options": { "show": "出す", "hide": "出さない" }, "help": "選ばなければ出します。カートはいつも出します" }
+            },
+            "items": {
+                "label": "メニュー",
+                "max": 8,
+                "fields": {
+                    "label": { "type": "text", "label": "文字", "max": 20, "help": "メニューを 1 つも入れなければ、いつものメニュー（すべての商品・メニューに載せたページなど）を表示します" },
+                    "url": { "type": "link", "label": "行き先", "help": "ショップ内のページ（/products など）か、https:// で始まる URL" }
+                }
+            },
+            "example": { "search": "show", "account": "show" }
+        },
         "hero": {
             "label": "ヒーロー",
             "role": "hero",
@@ -155,9 +178,10 @@
     },
     "pages": {
         "home": {
-            "types": ["announcement", "hero", "categories", "looks", "new_arrivals", "favorites", "seasonal", "promises", "footer", "basic_text", "basic_image_text", "basic_image", "basic_button", "basic_products", "basic_testimonials", "basic_faq", "basic_features", "basic_cta", "basic_gallery", "basic_product", "basic_entries", "basic_story", "basic_numbers", "basic_logos", "basic_steps", "basic_table", "basic_pricing", "basic_spacer", "basic_html", "basic_richtext"],
+            "types": ["announcement", "header", "hero", "categories", "looks", "new_arrivals", "favorites", "seasonal", "promises", "footer", "basic_text", "basic_image_text", "basic_image", "basic_button", "basic_products", "basic_testimonials", "basic_faq", "basic_features", "basic_cta", "basic_gallery", "basic_product", "basic_entries", "basic_story", "basic_numbers", "basic_logos", "basic_steps", "basic_table", "basic_pricing", "basic_spacer", "basic_html", "basic_richtext"],
             "default": [
                 { "type": "announcement" },
+                { "type": "header", "pattern": "default" },
                 { "type": "hero", "pattern": "default" },
                 { "type": "categories", "pattern": "default" },
                 { "type": "looks", "pattern": "default" },

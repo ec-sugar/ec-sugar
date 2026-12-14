@@ -12,20 +12,7 @@ use App\Storefront\Checkout\CheckoutInput;
  */
 final class AddressView
 {
-    /**
-     * 届け先の入力欄（核の部品 address-fields が並べる）: 項目 => [見出し, 種類, autocomplete, 最大の長さ, 必須か]
-     *
-     * @var array<string, array{0: string, 1: string, 2: string, 3: int, 4: bool}>
-     */
-    public const array FIELDS = [
-        'name' => ['お名前', 'text', 'name', 60, true],
-        'phone' => ['電話番号', 'tel', 'tel', 13, true],
-        'postal' => ['郵便番号', 'text', 'postal-code', 8, true],
-        'prefecture' => ['都道府県', 'select', 'address-level1', 0, true],
-        'city' => ['市区町村', 'text', 'address-level2', 50, true],
-        'line1' => ['番地', 'text', 'address-line1', 100, true],
-        'line2' => ['建物名・部屋番号（任意）', 'text', 'address-line2', 100, false],
-    ];
+    // 届け先の入力欄の並びは、注文の入力と同じものを App\Storefront\View\AddressInputs が持つ（核の部品 address-fields）
 
     /**
      * @return array{id: string, default: bool, name: string, phone: string, postal: string, prefecture: string, city: string, line1: string, line2: string|null, summary: string}

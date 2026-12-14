@@ -22,6 +22,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Tests\Support\FakeMedia;
 use Tests\Support\MakesImages;
 use Tests\Support\WithTenants;
@@ -39,7 +40,10 @@ final class OfficialThemePagesTest extends TestCase
     use WithTenants;
 
     /** 外枠（layout）が読む種類。ページの部品は持たない */
-    private const array LAYOUT_TYPES = ['announcement', 'footer'];
+    private const array LAYOUT_TYPES = ['announcement', 'header', 'footer'];
+
+    /** 4 つの公式テーマと、ヘッダーのテストで使う店 */
+    private const array HEADER_SHOPS = ['default' => 'oph', 'kinari' => 'opi', 'fashion' => 'opj', 'botanica' => 'opk'];
 
     /** @var list<string> */
     private array $files = [];
@@ -140,6 +144,165 @@ final class OfficialThemePagesTest extends TestCase
             $html = (string) $this->get("http://{$shop}.localhost/")->assertOk()->getContent();
             tenancy()->end();
             $this->assertMatchesRegularExpression('#<footer[^>]*\sdata-test="footer" data-pattern="default"#', $html);
+        }
+    }
+
+    /**
+     * ヘッダー。4 つのテーマ × 3 つのパターンを外枠が描き分け、どの形にもカートの入口と数の印がある。
+     * 区画の印は付けない。メニューが空ならいつもの項目（自由なページも載る）、開け閉めのメニューは <details data-motion-menu>
+     */
+    public function test_the_header_is_drawn_in_each_pattern_with_the_cart_and_the_usual_menu(): void
+    {
+        foreach (self::HEADER_SHOPS as $theme => $shop) {
+            $schema = $this->headerShop($theme, $shop);
+            $header = $schema->section('header');
+            $this->assertNotNull($header);
+            $this->assertSame(['default', 'centered', 'compact'], array_keys($header->patterns), $theme);
+            $this->assertSame(1, $header->limit, $theme);
+            // 外枠が全部の画面で読むので、自由なページには置けない
+            $this->assertNotContains('header', $schema->page(PageSpec::freeName(str_repeat('0', 26)))->types ?? [], $theme);
+            $this->assertNotNull($schema->page(PageSpec::freeName(str_repeat('0', 26))), $theme);
+
+            foreach (array_keys($header->patterns) as $pattern) {
+                $this->inside($shop, fn (): array => $this->publishHome($theme, $schema, [['type' => 'header', 'pattern' => $pattern], ['type' => 'hero']]));
+                $html = (string) $this->get("http://{$shop}.localhost/")->assertOk()->getContent();
+                tenancy()->end();
+                $top = $this->between($html, '<header', '<main');
+                $where = "{$theme}: {$pattern}";
+
+                $this->assertMatchesRegularExpression("#<header[^>]*\\sdata-test=\"header\" data-pattern=\"{$pattern}\"#", $html, $where);
+                $this->assertStringNotContainsString('data-section', $top, $where);
+                // カートはどの形でも 1 つ。数の印は核の cart.js が書き換える
+                $this->assertSame(1, substr_count($top, 'data-cart-link'), $where);
+                $this->assertSame(1, substr_count($top, 'data-cart-count'), $where);
+                $this->assertSame(1, substr_count($top, 'data-test="account-link"'), $where);
+                $this->assertStringContainsString('data-test="header-search"', $top, $where);
+                $this->assertStringContainsString('href="http://'.$shop.'.localhost/products"', $top, $where);
+                // いつものメニュー（メニューに載せた自由なページも）
+                $this->assertMatchesRegularExpression('#<a href="/pages/about"[^>]*data-test="(menu-)?nav-page">私たちについて</a>#', $top, $where);
+                $this->assertStringNotContainsString('data-test="menu-item"', $top, $where);
+                if ($pattern !== 'default') {
+                    $this->assertMatchesRegularExpression('#<details[^>]*data-motion-menu data-test="menu">#', $top, $where);
+                }
+                if ($theme === 'botanica') {
+                    // 何も入れていないヘッダー（保存していない店の最初の並び）は今までの一言。細い 1 行には一言を出さない
+                    $pattern === 'compact'
+                        ? $this->assertStringNotContainsString('Plants for everyday life.', $top, $where)
+                        : $this->assertStringContainsString('Plants for everyday life.', $top, $where);
+                }
+            }
+        }
+    }
+
+    /**
+     * 店の人が検索とログインを「出さない」にしても、カートは出す。メニューを入れたらその項目だけ（文字はエスケープ）
+     */
+    public function test_the_header_hides_search_and_login_and_shows_the_shops_menu(): void
+    {
+        $menu = array_map(static fn (int $n): array => ['label' => "<b>項目</b>{$n}", 'url' => $n === 8 ? 'https://example.com/guide' : "/pages/p{$n}"], range(1, 8));
+        // 文字か行き先の片方だけの項目は出さない
+        $menu[] = ['label' => '行き先の無い項目', 'url' => null];
+
+        foreach (self::HEADER_SHOPS as $theme => $shop) {
+            $schema = $this->headerShop($theme, $shop);
+
+            foreach (['default', 'centered', 'compact'] as $pattern) {
+                $values = ['search' => 'hide', 'account' => 'hide'] + ($theme === 'botanica' ? ['tagline' => '<i>緑</i>のある暮らし'] : []);
+                $this->inside($shop, fn (): array => $this->publishHome($theme, $schema, [['type' => 'header', 'pattern' => $pattern, 'values' => $values, 'items' => array_slice($menu, 0, 8)], ['type' => 'hero']]));
+                $html = (string) $this->get("http://{$shop}.localhost/")->assertOk()->getContent();
+                tenancy()->end();
+                $top = $this->between($html, '<header', '<main');
+                $where = "{$theme}: {$pattern}";
+
+                $this->assertStringNotContainsString('data-test="header-search"', $top, $where);
+                $this->assertStringNotContainsString('role="search"', $top, $where);
+                $this->assertStringNotContainsString('data-test="account-link"', $top, $where);
+                $this->assertSame(1, substr_count($top, 'data-cart-link'), $where);
+                // 店のメニューに置き換わり、いつもの項目（自由なページ）は出ない
+                $this->assertStringNotContainsString('nav-page"', $top, $where);
+                $this->assertStringContainsString('<a href="/pages/p1" class="', $top, $where);
+                $this->assertStringContainsString('href="https://example.com/guide"', $top, $where);
+                $this->assertStringContainsString('&lt;b&gt;項目&lt;/b&gt;8', $top, $where);
+                $this->assertStringNotContainsString('<b>項目', $top, $where);
+                if ($theme === 'botanica' && $pattern !== 'compact') {
+                    $this->assertStringContainsString('&lt;i&gt;緑&lt;/i&gt;のある暮らし', $top, $where);
+                }
+            }
+
+            // 片方だけの項目は出さない
+            $this->inside($shop, fn (): array => $this->publishHome($theme, $schema, [['type' => 'header', 'items' => [$menu[0], $menu[8]]], ['type' => 'hero']]));
+            $top = $this->between((string) $this->get("http://{$shop}.localhost/")->assertOk()->getContent(), '<header', '<main');
+            tenancy()->end();
+            $this->assertStringContainsString('&lt;b&gt;項目&lt;/b&gt;1', $top, $theme);
+            $this->assertStringNotContainsString('行き先の無い項目', $top, $theme);
+
+            // 一言を空にした botanica は一言を出さない（ほかの欄を入れたヘッダー）
+            if ($theme === 'botanica') {
+                $this->inside($shop, fn (): array => $this->publishHome($theme, $schema, [['type' => 'header', 'values' => ['search' => 'show']], ['type' => 'hero']]));
+                $top = $this->between((string) $this->get("http://{$shop}.localhost/")->assertOk()->getContent(), '<header', '<main');
+                tenancy()->end();
+                $this->assertStringNotContainsString('Plants for everyday life.', $top);
+                $this->assertStringNotContainsString('data-test="header-tagline"', $top);
+            }
+        }
+    }
+
+    /**
+     * メニューは 8 つまで。行き先は店の中のパスか https:// の URL だけ（javascript: や別のホストへの // は保存で断る）
+     */
+    public function test_the_header_menu_refuses_a_ninth_item_and_bad_links(): void
+    {
+        foreach (self::HEADER_SHOPS as $theme => $shop) {
+            $schema = $this->headerShop($theme, $shop);
+            $item = ['label' => '項目', 'url' => '/products'];
+
+            foreach ([
+                'sections.0.items' => array_fill(0, 9, $item),
+                'sections.0.items.0.url' => [['label' => '項目', 'url' => 'javascript:alert(1)']],
+                'sections.0.items.1.url' => [$item, ['label' => '項目', 'url' => '//evil.example.com/']],
+                'sections.0.items.0.label' => [['label' => str_repeat('長', 21), 'url' => '/products']],
+            ] as $path => $items) {
+                $errors = $this->inside($shop, function () use ($theme, $schema, $items): array {
+                    try {
+                        $this->publishHome($theme, $schema, [['type' => 'header', 'items' => $items]]);
+                    } catch (ValidationException $e) {
+                        return $e->errors();
+                    }
+
+                    return [];
+                });
+                $this->assertArrayHasKey($path, $errors, "{$theme}: {$path}");
+            }
+        }
+    }
+
+    /**
+     * ヘッダーを隠した・並びから外したトップ（今の店の保存した並びには無い）でも、外枠は今までの形で描く
+     */
+    public function test_the_header_falls_back_to_the_usual_form_when_hidden_or_removed(): void
+    {
+        foreach (self::HEADER_SHOPS as $theme => $shop) {
+            $schema = $this->headerShop($theme, $shop);
+
+            foreach ([
+                'hidden' => [['type' => 'header', 'pattern' => 'compact', 'hidden' => true, 'values' => ['search' => 'hide', 'account' => 'hide']], ['type' => 'hero']],
+                'removed' => [['type' => 'hero']],
+            ] as $case => $sections) {
+                $this->inside($shop, fn (): array => $this->publishHome($theme, $schema, $sections));
+                $html = (string) $this->get("http://{$shop}.localhost/")->assertOk()->getContent();
+                tenancy()->end();
+                $top = $this->between($html, '<header', '<main');
+                $where = "{$theme}: {$case}";
+
+                $this->assertMatchesRegularExpression('#<header[^>]*\sdata-test="header" data-pattern="default"#', $html, $where);
+                $this->assertStringContainsString('data-test="header-search"', $top, $where);
+                $this->assertSame(1, substr_count($top, 'data-test="account-link"'), $where);
+                $this->assertSame(1, substr_count($top, 'data-cart-link'), $where);
+                $this->assertMatchesRegularExpression('#data-test="nav-page">私たちについて</a>#', $top, $where);
+                if ($theme === 'botanica') {
+                    $this->assertStringContainsString('Plants for everyday life.', $top, $where);
+                }
+            }
         }
     }
 
@@ -293,6 +456,20 @@ final class OfficialThemePagesTest extends TestCase
         }
 
         return ['image' => app(ShopMediaService::class)->add($this->file(1600, 900), null, 'test')->id, 'category' => $category];
+    }
+
+    /**
+     * テーマを使う店と、メニューに載せる自由なページ「私たちについて」を用意し、テーマの宣言を返す
+     */
+    private function headerShop(string $theme, string $shop): SectionSchema
+    {
+        $this->tenant($shop)->forceFill(['theme' => $theme])->save();
+        $this->inside($shop, function (): void {
+            $pages = app(ShopPageService::class);
+            $pages->publish($pages->create(['title' => '私たちについて', 'slug' => 'about', 'in_nav' => true], 'test')->id, 'test');
+        });
+
+        return app(ThemeRegistry::class)->get($theme)->schema();
     }
 
     /**

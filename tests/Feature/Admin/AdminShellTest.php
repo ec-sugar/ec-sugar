@@ -132,6 +132,43 @@ final class AdminShellTest extends TestCase
         $this->assertStringContainsString("default-src 'none'", (string) $this->send('GET', '/login')->assertNotFound()->headers->get('Content-Security-Policy'));
     }
 
+    /**
+     * ボットの確認（Cloudflare Turnstile。ADR 0118）の読み込み先を CSP に足すのは、店の申し込みの画面の殻だけ。
+     * 受け付けていて鍵を入れてある時だけで、ほかの画面・API・鍵の無い設置では、いつもの CSP のまま
+     */
+    public function test_only_the_signup_shell_allows_the_bot_check_and_only_when_it_is_set_up(): void
+    {
+        $strict = (string) config('security.admin_csp');
+        $this->assertSame($strict, $this->shellCsp('/signup'));
+
+        config(['admin.signup.enabled' => true, 'tls.shops' => 'multi', 'tls.shop_domain' => 'example.test', 'admin.signup.turnstile.site_key' => '1x00000000000000000000AA', 'admin.signup.turnstile.secret' => 'secret']);
+        $this->assertSame($strict, $this->shellCsp('/login'));
+        $this->assertSame($strict, $this->shellCsp('/auth/signup'));
+        $signup = $this->shellCsp('/signup');
+        $this->assertSame(
+            str_replace(["script-src 'self'", 'trusted-types vue'], ["script-src 'self' https://challenges.cloudflare.com", 'trusted-types vue turnstile'], $strict).'; frame-src https://challenges.cloudflare.com',
+            $signup,
+        );
+        // 足したのはこの 3 つだけ（Trusted Types の縛りと、ほかの決まりはそのまま）
+        $this->assertStringContainsString("require-trusted-types-for 'script'", $signup);
+        $this->assertStringContainsString("connect-src 'self'", $signup);
+
+        config(['admin.signup.turnstile.secret' => null]);
+        $this->assertSame($strict, $this->shellCsp('/signup'));
+        config(['admin.signup.turnstile.secret' => 'secret', 'admin.signup.enabled' => false]);
+        $this->assertSame($strict, $this->shellCsp('/signup'));
+    }
+
+    /**
+     * その経路の応答の CSP（設定を変えるたびに読み直す）
+     *
+     * @phpstan-impure
+     */
+    private function shellCsp(string $path): string
+    {
+        return (string) $this->send('GET', $path)->assertOk()->headers->get('Content-Security-Policy');
+    }
+
     public function test_other_hosts_keep_their_own_headers(): void
     {
         $response = $this->get('http://localhost/')->assertOk();
@@ -176,6 +213,14 @@ final class AdminShellTest extends TestCase
         foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(resource_path('admin'), RecursiveDirectoryIterator::SKIP_DOTS)) as $file) {
             $source = (string) file_get_contents($file->getPathname());
             $files++;
+
+            // ただ 1 つの例外: 店の申し込みのボットの確認（Cloudflare Turnstile。ADR 0118）のスクリプトの URL。turnstile.js にこの 1 行だけ。
+            // CSP がこの読み込み先を許すのは /signup の殻だけ（AdminSecurityHeaders::allowTurnstile。下の test_only_the_signup_shell_… が見る）
+            if ($file->getFilename() === 'turnstile.js') {
+                $allowed = "const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';";
+                $this->assertSame(1, substr_count($source, $allowed));
+                $source = str_replace($allowed, '', $source);
+            }
 
             foreach ($forbidden as $pattern => $what) {
                 $this->assertSame(0, preg_match($pattern, $source), "{$file->getFilename()}: {$what}");

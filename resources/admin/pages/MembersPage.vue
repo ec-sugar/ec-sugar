@@ -1,5 +1,6 @@
 <script setup>
 import { computed, reactive, ref } from 'vue';
+import { LEVEL_LABELS as SHOP_LEVEL_LABELS } from '../access.js';
 import { api } from '../api.js';
 import { crumbsFor, titleOf } from '../navigation.js';
 import { helpLink } from '../help/index.js';
@@ -24,7 +25,7 @@ import StatusBadge from '../components/ui/StatusBadge.vue';
 
 // 運営のメンバーと権限（ADR 0024）。オーナーだけ。変えるのはパスキーで確認してから（サーバーの再確認）。守るのはサーバー
 const ROLE_LABELS = { owner: 'オーナー（全店・全操作）', staff: 'スタッフ（与えた店だけ）' };
-const LEVEL_LABELS = { none: 'なし', read: '閲覧', operate: '運用', money: '会計' };
+const LEVEL_LABELS = { none: 'なし', ...SHOP_LEVEL_LABELS };
 
 const data = ref(null);
 // busy は今動いている操作の名前（そのボタンだけ回す）
@@ -120,7 +121,7 @@ async function copy(text) {
             </AppNotice>
         </AppPanel>
 
-        <AppPanel title="メンバーと権限" description="オーナーは全店・全操作とメンバーの管理ができます。スタッフには、店ごとに「閲覧（見るだけ）」「運用（商品・設定・発送・個人情報の表示）」「会計（取消と返金・Stripe）」のどれかを設定します。">
+        <AppPanel title="メンバーと権限" description="オーナーは全店・全操作とメンバーの管理ができます。スタッフには、店ごとに「閲覧（見るだけ）」「運用（商品・設定・発送・個人情報の表示）」「会計（取消と返金・Stripe）」「店のオーナー（会計に加えて、店の名前・サンプルの削除・App のデータの削除・店のメンバーの招待）」のどれかを設定します。店のオーナーは、その店の「設定」の「店のメンバー」から自分でメンバーを招待できます。">
             <AppTable label="メンバー" stack>
                 <thead>
                     <tr><th>メンバー</th><th>役割</th><th>状態</th><th>最後のログイン</th><th><span class="sr-only">操作</span></th></tr>
@@ -129,7 +130,9 @@ async function copy(text) {
                     <tr v-for="member in members" :key="member.id" data-test="member-row">
                         <td><CellTitle :label="member.name" :sub="member.email" /></td>
                         <td data-label="役割">
-                            <AppSelect :model-value="member.role" :disabled="busy !== null" :aria-label="`${member.name} の役割`" data-test="member-role" @update:model-value="(role) => setRole(member, role)">
+                            <!-- 店の人（ADR 0116）は運営の役割を持たない（スタッフに固定。サーバーも DB の制約も断る）ので、選ばせない -->
+                            <AppText v-if="member.kind === 'shop'" as="span" tone="muted" data-test="member-shop-person">店の人（与えた店だけ）</AppText>
+                            <AppSelect v-else :model-value="member.role" :disabled="busy !== null" :aria-label="`${member.name} の役割`" data-test="member-role" @update:model-value="(role) => setRole(member, role)">
                                 <option v-for="(label, role) in ROLE_LABELS" :key="role" :value="role">{{ label }}</option>
                             </AppSelect>
                         </td>

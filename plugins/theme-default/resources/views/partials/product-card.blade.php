@@ -22,7 +22,7 @@
             @if ($listing->summary)
                 <span class="line-clamp-2 text-xs leading-normal text-ink-soft" data-test="product-card-summary">{{ $listing->summary }}</span>
             @endif
-            <span class="tabular text-sm">{{ $listing->priceLabel() }} <span class="text-[11px] text-ink-soft">税込</span></span>
+            <span class="tabular text-sm">{{ $listing->priceLabel() }}@unless ($listing->priceHidden) <span class="text-[11px] text-ink-soft">税込</span>@endunless</span>
             @if ($listing->availability === 'low_stock')
                 <span class="sr-only">残り {{ $listing->remaining }} 点</span>
             @elseif ($listing->availability === 'sold_out')

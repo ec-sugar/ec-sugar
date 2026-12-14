@@ -25,6 +25,7 @@
         "ec-sugar/plugin-google-map": "^0.1",
         "ec-sugar/plugin-line": "^0.1",
         "ec-sugar/plugin-lineyahoo-ads": "^0.1",
+        "ec-sugar/plugin-member-groups": "^0.1",
         "ec-sugar/plugin-member-ranks": "^0.1",
         "ec-sugar/plugin-meta-pixel": "^0.1",
         "ec-sugar/plugin-microsoft-uet": "^0.1",
@@ -57,7 +58,7 @@
         "laravel/passkeys": "^0.3.0",
         "laravel/tinker": "^3.0",
         "stancl/tenancy": "^3.10",
-        "stripe/stripe-php": "23.0.0",
+        "stripe/stripe-php": "23.1.0",
         "symfony/html-sanitizer": "8.1.12"
     },
     "require-dev": {

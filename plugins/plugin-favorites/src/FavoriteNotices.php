@@ -83,6 +83,12 @@ final class FavoriteNotices
                 $before = $seen->get($card->id);
                 $soldOut = $card->availability === ListingCard::SOLD_OUT;
 
+                // 値段を隠す店（店まるごと卸の店。ADR 0114）の札は額が 0 なので、比べない・控えも書き換えない
+                // （値下げと誤って知らせない。卸の店をやめた後は、前の控えのまま比べ直す）
+                if ($card->priceHidden) {
+                    continue;
+                }
+
                 // 今日もう見た商品は飛ばす（同じ日の 2 回目）
                 if ($before !== null && (string) $before->seen_on === $today) {
                     continue;

@@ -15,6 +15,8 @@ const props = defineProps({
     disabled: { type: Boolean, default: false },
     // 狭い列（ページの編集の画面の右）では、欄を 1 列に並べる
     narrow: { type: Boolean, default: false },
+    // 誤りの道筋の頭（ふつうは sections。自由なページの編集の画面の「全部の画面」の枠のセクションは layout）
+    base: { type: String, default: 'sections' },
 });
 const emit = defineEmits(['uploaded']);
 
@@ -43,7 +45,7 @@ const itemLabel = (index) => `${props.spec.items?.label ?? '項目'} ${index + 1
                 v-model="model.values[key]"
                 :class="!narrow && ['image', 'products', 'categories'].includes(field.type) ? 'md:col-span-2' : null"
                 :spec="field"
-                :path="`sections.${name}.values.${key}`"
+                :path="`${base}.${name}.values.${key}`"
                 :errors="errors"
                 :context="context"
                 :disabled="disabled"
@@ -62,7 +64,7 @@ const itemLabel = (index) => `${props.spec.items?.label ?? '項目'} ${index + 1
                         v-model="item[key]"
                         :class="!narrow && ['image', 'products', 'categories'].includes(field.type) ? 'md:col-span-2' : null"
                         :spec="field"
-                        :path="`sections.${name}.items.${index}.${key}`"
+                        :path="`${base}.${name}.items.${index}.${key}`"
                         :errors="errors"
                         :context="context"
                         :disabled="disabled"
@@ -76,7 +78,7 @@ const itemLabel = (index) => `${props.spec.items?.label ?? '項目'} ${index + 1
                     <AppButton size="sm" variant="ghost" :disabled="disabled" :aria-label="`${itemLabel(index)}を削除`" @click="model.items.splice(index, 1)">削除</AppButton>
                 </div>
             </InsetSection>
-            <AppText v-if="errors[`sections.${name}.items`]" size="xs" tone="danger" role="alert">{{ errors[`sections.${name}.items`][0] }}</AppText>
+            <AppText v-if="errors[`${base}.${name}.items`]" size="xs" tone="danger" role="alert">{{ errors[`${base}.${name}.items`][0] }}</AppText>
             <div v-if="model.items.length < spec.items.max">
                 <AppButton size="sm" :disabled="disabled" :data-test="`section-${name}-add`" @click="model.items.push(emptyItem())">{{ spec.items.label ?? '項目' }}を追加</AppButton>
             </div>

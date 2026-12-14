@@ -15,6 +15,7 @@ use App\Admin\Http\Controllers\Api\DeliveryDateSettingsController;
 use App\Admin\Http\Controllers\Api\EventRetryController;
 use App\Admin\Http\Controllers\Api\GiftCardController;
 use App\Admin\Http\Controllers\Api\HomeController;
+use App\Admin\Http\Controllers\Api\LinkTargetController;
 use App\Admin\Http\Controllers\Api\ListingAppController;
 use App\Admin\Http\Controllers\Api\ListingController;
 use App\Admin\Http\Controllers\Api\ListingCsvController;
@@ -38,8 +39,10 @@ use App\Admin\Http\Controllers\Api\SectionHtmlController;
 use App\Admin\Http\Controllers\Api\SeoController;
 use App\Admin\Http\Controllers\Api\ShippingMethodController;
 use App\Admin\Http\Controllers\Api\ShopMediaController;
+use App\Admin\Http\Controllers\Api\ShopMemberController;
 use App\Admin\Http\Controllers\Api\ShopNameController;
 use App\Admin\Http\Controllers\Api\ShopPageController;
+use App\Admin\Http\Controllers\Api\ShopRequestController;
 use App\Admin\Http\Controllers\Api\ShopSettingsController;
 use App\Admin\Http\Controllers\Api\StockController;
 use App\Admin\Http\Controllers\Api\TenantController;
@@ -51,11 +54,13 @@ use App\Admin\Http\Controllers\Api\TraceController;
 use App\Admin\Http\Controllers\Api\TransactionController;
 use App\Admin\Http\Controllers\Api\VariantController;
 use App\Admin\Http\Controllers\Auth\EnrollmentController;
+use App\Admin\Http\Controllers\Auth\InvitationController;
 use App\Admin\Http\Controllers\Auth\LoginController;
 use App\Admin\Http\Controllers\Auth\OperatorSessionController;
 use App\Admin\Http\Controllers\Auth\PasskeyController;
 use App\Admin\Http\Controllers\Auth\RecoveryController;
 use App\Admin\Http\Controllers\Auth\SessionController;
+use App\Admin\Http\Controllers\Auth\ShopSignupController;
 use App\Admin\Http\Controllers\OAuthController;
 use App\Admin\Http\Controllers\ShellController;
 use App\Admin\Http\Middleware\AuthenticateAgent;
@@ -66,6 +71,7 @@ use App\Admin\Http\Middleware\RejectSignedInOperator;
 use App\Admin\Http\Middleware\RequireConfirmationToOpenShop;
 use App\Admin\Http\Middleware\RequireOwner;
 use App\Admin\Http\Middleware\RequireRecentConfirmation;
+use App\Admin\Http\Middleware\RequireShopOwner;
 use App\Admin\Http\Middleware\RestrictAdminIp;
 use App\Admin\Mcp\ShopServer;
 use App\Http\Middleware\HostPrefixedCookies;
@@ -130,8 +136,26 @@ Route::middleware('public')
     });
 
 // 公開: OAuth の許可の頼み（ADR 0101）。頼みを表に 10 分置いて、許可の画面（SPA の /oauth/consent/…。ログインと再確認はそこで）へ送るだけ。
-// 接続元の制限の中（運営がブラウザで開く所）
+// 運営がブラウザで開く所（閉じた形では接続元の制限の中。入口を開いた形では外からも届くが、許可そのものはログインと再確認の下。ADR 0119）
 Route::get('/oauth/authorize', [OAuthController::class, 'authorize'])->middleware(['public', 'throttle:agent-oauth-authorize']);
+
+// 店の人の招待を受ける（ADR 0116）。リンクを開いた人はまだログインしていないことが多いので public（合い言葉は本文で受け、1 回だけ・期限つき）。
+// ログイン中なら招待のアドレスがそのアカウントのときだけ受ける。試行の回数はログインと同じ枠
+Route::middleware(['public', 'throttle:admin-auth'])->group(function () {
+    Route::post('/auth/invitation', [InvitationController::class, 'show']);
+    Route::post('/auth/invitation/accept', [InvitationController::class, 'accept']);
+});
+
+// 公開: 店の申し込み（SaaS の区切り 4、ADR 0118）。誰でも使う入口なので public。設置した人が有効にしたサーバーでだけ応え（ほかは 404）、
+// メールのコードを確かめる前は何も作らない。守りは回数の上限（接続元ごと。メールを送る数は ShopSignups が別に数える）・ボットの確かめ・
+// 店を作る依頼の上限（ADR 0117）。様子を聞く口は、画面が数秒ごとに聞くので別の枠
+Route::middleware(['public', 'throttle:admin-signup'])->group(function () {
+    Route::get('/auth/signup', [ShopSignupController::class, 'config']);
+    Route::post('/auth/signup/start', [ShopSignupController::class, 'start']);
+    Route::post('/auth/signup/verify', [ShopSignupController::class, 'verify']);
+    Route::post('/auth/signup/shop', [ShopSignupController::class, 'shop']);
+});
+Route::post('/auth/signup/status', [ShopSignupController::class, 'status'])->middleware(['public', 'throttle:admin-signup-status']);
 
 Route::middleware(['auth:operator', EnsureOperatorIsActive::class])->group(function () {
     Route::get('/auth/me', [SessionController::class, 'show']);
@@ -173,8 +197,11 @@ Route::middleware(['auth:operator', EnsureOperatorIsActive::class])->group(funct
             Route::get('/operations/alerts', [OperationsController::class, 'alerts']);
             // 復元のキットの今の様子（ADR 0111）。公開してよい値だけ（指紋・時刻）。読むだけ
             Route::get('/operations/recovery-kit', [OperationsController::class, 'recoveryKit']);
+            // 店を作る依頼（ADR 0117）。読むだけ。置くのは下の直前の再確認の後で、店とその DB は queue の仕事が作る
+            Route::get('/shop-requests', [ShopRequestController::class, 'index']);
             Route::middleware(RequireRecentConfirmation::class)->group(function () {
                 Route::post('/members', [MemberController::class, 'store']);
+                Route::post('/shop-requests', [ShopRequestController::class, 'store'])->middleware('throttle:admin-auth');
                 Route::post('/members/{operatorId}/enrollment', [MemberController::class, 'enrollment'])->whereUlid('operatorId');
                 Route::put('/members/{operatorId}/role', [MemberController::class, 'role'])->whereUlid('operatorId');
                 Route::put('/members/{operatorId}/status', [MemberController::class, 'status'])->whereUlid('operatorId');
@@ -210,8 +237,8 @@ Route::middleware(['auth:operator', EnsureOperatorIsActive::class])->group(funct
             Route::get('/events/verify', [TenantController::class, 'verifyEvents']);
             // 処理の ID で関係する記録を並べる（ADR 0087）。障害の調べ物なのでオーナーだけ。読むだけ。入った店の記録だけを返す
             Route::get('/traces/{traceId}', [TraceController::class, 'show'])->whereUlid('traceId')->middleware(RequireOwner::class);
-            // 入れたときのサンプルをまとめて消す。オーナーだけ・直前の再確認の後。消したことは監査ログに残す
-            Route::delete('/samples', [SampleController::class, 'destroy'])->middleware([RequireOwner::class, RequireRecentConfirmation::class]);
+            // 入れたときのサンプルをまとめて消す。店のオーナー（ADR 0116）だけ・直前の再確認の後。消したことは監査ログに残す
+            Route::delete('/samples', [SampleController::class, 'destroy'])->middleware([RequireShopOwner::class, RequireRecentConfirmation::class]);
             // 流し損ねた・止めた知らせを流し直す（ADR 0089）。運営の様子から。オーナーだけ・直前の再確認の後。流し直したことは監査ログに残す
             Route::post('/event-retries', [EventRetryController::class, 'store'])->middleware([RequireOwner::class, RequireRecentConfirmation::class, 'throttle:admin-auth']);
 
@@ -286,8 +313,8 @@ Route::middleware(['auth:operator', EnsureOperatorIsActive::class])->group(funct
             Route::put('/plugins/{plugin}', [TenantPluginController::class, 'update'])->where('plugin', '[a-z][a-z0-9-]{1,31}')->middleware(RequireRecentConfirmation::class);
             // App の設定（ADR 0034）。お客さんの情報の送信先（タグの ID など）を決めるので、使う・使わないと同じく運用の段階で直前の再確認の後
             Route::put('/plugins/{plugin}/settings', [TenantPluginController::class, 'settings'])->where('plugin', '[a-z][a-z0-9-]{1,31}')->middleware(RequireRecentConfirmation::class);
-            // 止めた App のデータを消す（ADR 0092）。元に戻せないので、オーナーだけ・直前の再確認の後。消したことは監査ログに残す
-            Route::delete('/plugins/{plugin}/data', [TenantPluginController::class, 'purge'])->where('plugin', '[a-z][a-z0-9-]{1,31}')->middleware([RequireOwner::class, RequireRecentConfirmation::class]);
+            // 止めた App のデータを消す（ADR 0092）。元に戻せないので、店のオーナー（ADR 0116）だけ・直前の再確認の後。消したことは監査ログに残す
+            Route::delete('/plugins/{plugin}/data', [TenantPluginController::class, 'purge'])->where('plugin', '[a-z][a-z0-9-]{1,31}')->middleware([RequireShopOwner::class, RequireRecentConfirmation::class]);
 
             // App の画面（ADR 0051。定期便の一覧など）。この店で使っている App のうち画面を持つものだけ。見るのは閲覧、操作は運用（EnterTenant の既定）。
             // 使っていない・画面の無い App・無い記録・今は押せない操作は同じ 404
@@ -329,8 +356,20 @@ Route::middleware(['auth:operator', EnsureOperatorIsActive::class])->group(funct
             // 公開にするときだけ直前の再確認（だれでも見られて本番の鍵で注文を受けるようになる）。準備中に戻すのは求めない
             Route::put('/shop-settings/publish', [ShopSettingsController::class, 'updatePublish'])->middleware(RequireConfirmationToOpenShop::class);
             Route::put('/shop-settings/storefront-password', [ShopSettingsController::class, 'updateStorefrontPassword']);
-            // 店の名前。名前は中央の店の行にあり、メールの差出人の名前にも出るので、オーナーだけ・直前のパスキーの再確認の後。変えたことは中央の監査ログと店の記録に残す（名前そのものは残さない）
-            Route::put('/shop-settings/name', [ShopNameController::class, 'update'])->middleware([RequireOwner::class, RequireRecentConfirmation::class]);
+            // 店の中のメンバー（ADR 0116）。店のオーナーだけ。招待・権限の変更・外すは直前の再確認の後。どれも監査ログに残す
+            Route::middleware(RequireShopOwner::class)->group(function () {
+                Route::get('/members', [ShopMemberController::class, 'index']);
+                // 運営の立ち入り（ADR 0116 の 4）。店のホームに出す。読むだけ
+                Route::get('/operator-entries', [ShopMemberController::class, 'operatorEntries']);
+                Route::middleware(RequireRecentConfirmation::class)->group(function () {
+                    Route::post('/members/invitations', [ShopMemberController::class, 'invite'])->middleware('throttle:admin-auth');
+                    Route::delete('/members/invitations/{invitationId}', [ShopMemberController::class, 'revokeInvitation'])->whereUlid('invitationId');
+                    Route::put('/members/{operatorId}', [ShopMemberController::class, 'update'])->whereUlid('operatorId');
+                    Route::delete('/members/{operatorId}', [ShopMemberController::class, 'destroy'])->whereUlid('operatorId');
+                });
+            });
+            // 店の名前。名前は中央の店の行にあり、メールの差出人の名前にも出るので、店のオーナー（ADR 0116）だけ・直前のパスキーの再確認の後。変えたことは中央の監査ログと店の記録に残す（名前そのものは残さない）
+            Route::put('/shop-settings/name', [ShopNameController::class, 'update'])->middleware([RequireShopOwner::class, RequireRecentConfirmation::class]);
             // お届け日時の指定（ADR 0059）: 日付・時間帯・発送までの日数・休み・締め切り。読むのは閲覧、変えるのは運用（EnterTenant の既定）
             Route::get('/shop-settings/delivery-dates', [DeliveryDateSettingsController::class, 'show']);
             Route::put('/shop-settings/delivery-dates', [DeliveryDateSettingsController::class, 'update']);
@@ -392,6 +431,9 @@ Route::middleware(['auth:operator', EnsureOperatorIsActive::class])->group(funct
 
             // 区画の HTML の確かめ: 保存とショップと同じ決まりで整えた結果と外したものを返す。何も書かないので閲覧の段階から
             Route::post('/section-html', [SectionHtmlController::class, 'check'])->middleware('tenant-level:read');
+            // セクションのリンクの欄の行き先の候補: ショップのページ・カテゴリ・自由なページ・使っている App の入口と、名前で探した商品。
+            // 読むだけ。ページの編集の画面を開ける閲覧の段階から（auth:operator と EnterTenant の下）
+            Route::get('/link-targets', [LinkTargetController::class, 'index'])->middleware('tenant-level:read');
 
             // ショップの写真の置き場（ADR 0028 区切り 1）。{mediaId} はモデルに結びつけず、テナント文脈の中で探す
             Route::get('/shop-media', [ShopMediaController::class, 'index']);
@@ -497,7 +539,7 @@ Route::middleware(['auth:operator', EnsureOperatorIsActive::class])->group(funct
 // 公開: 画面の殻（HTML とビルド済みの JS / CSS への参照だけで、データは入っていない。データは上の API がログインを確かめてから返す）。
 // SPA の画面の経路だけを列挙する（それ以外は 404）。画面を足したら resources/admin/router.js とここの両方に足す
 Route::get('/{page?}', ShellController::class)
-    ->where('page', 'login|recover|recover/email|enroll|passkeys|members|plugins|operations|login-history|oauth/consent(/[A-Za-z0-9_-]{43})?|help(/[a-z][a-z0-9-]{1,31})?|tenants(/[a-z0-9][a-z0-9_-]{0,62}(/listings(/new|/import|/[0-9a-z]{26})?|/transactions(/[0-9a-z]{26})?|/customers(/[0-9a-z]{26})?|/coupons(/new|/[0-9a-z]{26})?|/agent-proposals(/[0-9a-z]{26})?|/sales|/settings(/basic|/legal|/privacy|/order-terms|/order-fields|/payments|/shipping|/delivery-dates|/points|/gift-cards|/consent|/records|/mails|/publish|/seo|/agents)?|/theme(/pages/[a-z][a-z0-9_-]{0,31})?|/pages|/photos|/traces/[0-9a-z]{26}|/categories|/plugins(/[a-z][a-z0-9-]{1,31})?|/apps/[a-z][a-z0-9-]{1,31}(/[0-9a-z]{26})?)?)?')
+    ->where('page', 'login|recover|recover/email|enroll|invite|signup|passkeys|members|plugins|operations|login-history|oauth/consent(/[A-Za-z0-9_-]{43})?|help(/[a-z][a-z0-9-]{1,31})?|tenants(/[a-z0-9][a-z0-9_-]{0,62}(/listings(/new|/import|/[0-9a-z]{26})?|/transactions(/[0-9a-z]{26})?|/customers(/[0-9a-z]{26})?|/coupons(/new|/[0-9a-z]{26})?|/agent-proposals(/[0-9a-z]{26})?|/sales|/settings(/basic|/members|/legal|/privacy|/order-terms|/order-fields|/payments|/shipping|/delivery-dates|/points|/gift-cards|/consent|/records|/mails|/publish|/seo|/agents)?|/theme(/pages/[a-z][a-z0-9_-]{0,31})?|/pages|/photos|/traces/[0-9a-z]{26}|/categories|/plugins(/[a-z][a-z0-9-]{1,31})?|/apps/[a-z][a-z0-9-]{1,31}(/[0-9a-z]{26})?)?)?')
     ->middleware('public');
 
 // 公開: 一覧に無い経路は 404。管理画面のホストの中で受けて、断る応答にも管理画面の防御ヘッダを付ける

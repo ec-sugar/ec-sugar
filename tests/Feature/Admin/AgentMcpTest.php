@@ -7,6 +7,7 @@ namespace Tests\Feature\Admin;
 use App\Admin\Agent\AgentTokens;
 use App\Admin\Http\Middleware\AuthenticateAgent;
 use App\Admin\Mail\OperatorSecurityMail;
+use App\Admin\Mail\OperatorShopEntryMail;
 use App\Admin\Mcp\ShopServer;
 use App\Admin\Mcp\Tools\AgentTool;
 use App\Admin\Mcp\Tools\AgentWriteTool;
@@ -151,6 +152,24 @@ final class AgentMcpTest extends TestCase
         }
         $this->send('POST', '/api/agent-tokens', ['tenant' => self::SHOP, 'name' => '6 本目'])->assertStatus(422)->assertJsonValidationErrors('tenant');
         $this->assertSame(AgentTokens::MAX_PER_SHOP, AgentToken::query()->count());
+    }
+
+    public function test_an_operator_entering_a_shop_with_shop_people_through_the_agent_is_noted_and_the_shop_owner_is_told(): void
+    {
+        // 店の人のいる店に、運営が AI エージェントの鍵で入っても立ち入り（ADR 0116 の 4。管理画面の EnterTenant と同じ）
+        Mail::fake();
+        $person = Operator::create(['name' => '店主', 'email' => 'tenshu@example.com']);
+        $person->forceFill(['kind' => Operator::KIND_SHOP, 'role' => 'staff'])->save();
+        app(OperatorAccess::class)->grant($person, self::SHOP, 'owner', 'test');
+        [$owner] = $this->enrolledOperator();
+        $secret = $this->issue($owner);
+
+        $this->mcp($secret, 'tools/list')->assertOk();
+        $this->mcp($secret, 'tools/list')->assertOk();
+
+        $this->assertSame(1, DB::table('operator_shop_entries')->where('tenant_id', self::SHOP)->where('operator_id', $owner->id)->count());
+        Mail::assertQueued(OperatorShopEntryMail::class, 1);
+        Mail::assertQueued(OperatorShopEntryMail::class, fn (OperatorShopEntryMail $mail): bool => $mail->hasTo('tenshu@example.com') && $mail->shopName === '菓子の店');
     }
 
     public function test_the_agent_reads_products_stock_and_orders_without_personal_information_and_without_writing(): void

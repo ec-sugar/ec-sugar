@@ -17,8 +17,8 @@
 
 | 名前 | パッケージ | 内容 |
 |---|---|---|
-| `default` | `plugins/theme-default` | 既定のテーマ「角砂糖」（白黒、角砂糖の積み木、Jost の英字）。店がテーマを選んでいないとき・選んだテーマが入っていないときに使う。**テーマ API 2・セクションの並び**（お知らせバナー・ヒーローとショップの説明・商品の並び・カテゴリ・約束・フッター。パターンは下の「公式テーマのセクションとパターン: 角砂糖と kinari」） |
-| `kinari` | `plugins/theme-kinari` | 公式テーマ 1（kinari）（アパレル向け。生成りの地とセージ、細いセリフの見出し）。**テーマ API 2・セクションの並び**（お知らせバナー・ヒーロー・カテゴリ・コーディネート・新着・よく選ばれている商品・季節の特集・約束・フッター。パターンは下の「公式テーマのセクションとパターン: 角砂糖と kinari」） |
+| `default` | `plugins/theme-default` | 既定のテーマ「角砂糖」（白黒、角砂糖の積み木、Jost の英字）。店がテーマを選んでいないとき・選んだテーマが入っていないときに使う。**テーマ API 2・セクションの並び**（お知らせバナー・ヘッダー・ヒーローとショップの説明・商品の並び・カテゴリ・約束・フッター。パターンは下の「公式テーマのセクションとパターン: 角砂糖と kinari」） |
+| `kinari` | `plugins/theme-kinari` | 公式テーマ 1（kinari）（アパレル向け。生成りの地とセージ、細いセリフの見出し）。**テーマ API 2・セクションの並び**（お知らせバナー・ヘッダー・ヒーロー・カテゴリ・コーディネート・新着・よく選ばれている商品・季節の特集・約束・フッター。パターンは下の「公式テーマのセクションとパターン: 角砂糖と kinari」） |
 | `botanica` | `plugins/theme-botanica` | 公式テーマ 3。セージグリーンと白、左の大きな写真と右の特集 2 点。植物・園芸向け。**テーマ API 2**（右の特集はタイトル・英字・写真・行き先）。**セクションの並びの形**（下の「公式テーマのパターン」。自由なページの画面 `page` とメニューの `$navPages` も） |
 | `fashion` | `plugins/theme-fashion` | 公式テーマ 2。白背景・中央ロゴ・全面のヒーロー写真・3 列カテゴリ・6 列の新着。**テーマ API 2**（セクションは `theme.json`。写真と文言は管理画面の「デザイン」の「テーマ」から）。**セクションの並びの形**（下の「公式テーマのパターン」。自由なページの画面 `page` とメニューの `$navPages` も） |
 
@@ -37,7 +37,7 @@
 
 公式テーマはすべて 2 に移った（段階 2b・2c）。第 1 バージョン（店の設定のお知らせバナー・ヒーロー・安心の一行・トップのセクションを `$shop` と `HomeSectionsView` で受け取る形）は段階 2c でやめた。店の設定にあった値は退避用の表（`legacy_storefront_settings`）に移し、セクションのテーマへ初めて切り替えたときにセクションへコピーする。下の画面の約束は 1 から変わらない。
 
-- テーマはパッケージの中に **`theme.json`** を置き、`ThemeDefinition` の `manifest` にそのパスを渡す。登録のときにコアが読んで確認し、形が違えば登録で止まる（バージョンの違いと同じく、アプリが起動しない。公式テーマだけなので CI で気づく。64KB まで。書けるのは `theme_api`・`sections`・`pages`〔ページのセクションの並び。下の「ページのセクションの並び」〕・`motion`〔動きの強さ。下の「動き」〕・`screenshot`〔見本の画像。下の「見本の画像」〕・`style`〔店の人が選べる色・字・角の丸み。下の「見た目」〕だけ）
+- テーマはパッケージの中に **`theme.json`** を置き、`ThemeDefinition` の `manifest` にそのパスを渡す。登録のときにコアが読んで確認し、形が違えば登録で止まる（バージョンの違いと同じく、アプリが起動しない。公式テーマだけなので CI で気づく。64KB まで。書けるのは `theme_api`・`sections`・`pages`〔ページのセクションの並び。下の「ページのセクションの並び」〕・`motion`〔動きの強さ。下の「動き」〕・`screenshot`〔見本の画像。下の「見本の画像」〕・`style`〔店の人が選べる色・字・角の丸み。下の「見た目」〕・`parent`〔子テーマの親。下の「親テーマ」〕だけ）
 - `sections` はセクションの名前（英小文字で始まる英小文字・数字・`_`、32 文字まで）をキーにした宣言。30 セクションまで。セクションは `label`（30 文字まで）と `fields`（欄、20 個まで）、繰り返しのセット `items`（`label`・`max`〔1〜12〕・`fields`。1 階層だけ）を持つ。ページに並べるテーマでは、ここがセクションの「種類」の宣言になり、`patterns`・`blocks`・`max_blocks`・`limit` と見本の `example`・`example_blocks` も書ける（下の「ページのセクションの並び」）
 - 欄の種類はコアが決めた 7 つだけ（ほかにコアのセクションだけが使う `html`・`richtext` がある。テーマは宣言できず、登録で止まる。下の「カスタムセクション」）。`max` を書けばコアの上限より小さくできる（越えられない）。どの欄にも `label`（必須）と `help`（100 文字まで）
 
@@ -137,6 +137,7 @@
 - `wireframe`（任意）: 編集の画面の「＋ セクションを足す」に出すワイヤーフレームの画像の名前。下の「ワイヤーフレームの画像」の語彙から選ぶ。パターンに書くか、セクションに書く（セクションに書いたアイコンは、アイコンを書いていないパターンの画像。パターンを宣言しないセクションはセクションに書く）
 - `blocks`: セクションの中の小さなブロックの種類（見出し・文・ボタンなど）=> `{ label, fields }`、1〜10 種類。欄はセクションと同じコアの 7 種類。`max_blocks` は 1 セクションに置ける数（1〜20、書かなければ 20）
 - `limit`: 1 つのページに置ける数（書かなければページの上限まで）。外枠が読むセクション（お知らせバナーなど）は 1 にする
+- **外枠が読むセクション**（お知らせバナー・ヘッダー・フッターなど）: `pages.home.types` に入れ、`sections/` に部品を置かない（どのパターンにも部品が無い種類）と、コアが「全部の画面」のセクションとして扱う。管理画面のページの編集の画面は、トップでも自由なページでも一覧の上か下の枠に固定して出し（並べ替え・削除はさせない）、値はいつもトップの並びの区画に入る（外枠は今までどおり `$sections->get('…')` で読む）。上か下かは `pages.home.default` の並びで決まる: ページに描く最初のセクションより前にあれば上、後ろなら下（最初の並びに無ければ上）。新しい書き方は要らない（宣言の名前も見ない）。判定はコアの `App\Core\Section\PageLayout`
 - `role`（任意）: セクションの役目。コアの決まった名前 `hero`（ヒーロー）・`categories`（カテゴリ）・`products`（商品の並び）・`promises`（安心の一行）のどれか。コアのページの雛形はセクションを名前でなく役目で書くので、書いておくと雛形がテーマのセクションを使う（下の「ページの雛形」）。同じ役目を複数のセクションに書いてよい（ページの `types` の順で最初のもの）。知らない名前は登録で止める
 - `pages.home.types`: そのページに置ける種類（1 つ以上）。`default`: 最初の並び（お店の人がまだ保存していないときの並び。`pattern` を書かなければ最初のパターン）。`pages` を書くなら `home` が要り、`sections` の種類はどれかのページの `types` に入れる（どこにも置けない種類は登録で止める）
 - コアの上限: 1 ページ 40 セクション・1 セクションのブロック 20 個・1 つのバージョンの値の全体 256KB。テーマは越えられない
@@ -212,6 +213,9 @@
 | 名前 | アイコン |
 |---|---|
 | `announcement-bar` | ページの上の細いバナーに 1 行の文 |
+| `header-standard` | ヘッダー: ロゴと検索の欄とカート、下にメニューの並び |
+| `header-centered` | ヘッダー: 左にメニューの印、中央にロゴ、右に道具とカート |
+| `header-compact` | ヘッダー: ロゴ・メニュー・カートを細い 1 行に |
 | `hero-full` | 写真が幅いっぱい、文字を写真に重ねる |
 | `hero-split` | 写真と文を左右に |
 | `hero-grid` | 写真の格子と文 |
@@ -296,7 +300,7 @@
 
 - 「＋ セクションを足す」でアイコンにマウスを重ねく・キーボードで焦点を当てると、真ん中のプレビューの「選んでいるセクションの後ろ」に、その種類とパターンのセクションが**見本の値**（`example`・`example_blocks`）で仮に出る（点線の輪郭）。離れると消える。DB には何も書かない
 - 描くのはテーマのいつもの部品（`sections/{種類}/{パターン}.blade.php` か `sections/{種類}.blade.php`）。テーマは何もしなくてよい。写真の欄にはコアの無地の仮の写真（`/storefront/trial-photo.svg`。`ShopPhoto` の `url()`・`srcset()` で出る）が入り、繰り返しのセットの見本が無いセクションには空のセットが 3 つまで入る（写真の並びの形が分かるように）
-- 部品が何も描かない（見出しが要るセクションで見本に見出しが無いなど）と、コアが「文や写真を入れるとここに出ます」の箱を出す。部品の無い種類（外枠が読むお知らせバナー・フッター）は「ページの上か下の決まった場所に出ます」の箱
+- 部品が何も描かない（見出しが要るセクションで見本に見出しが無いなど）と、コアが「文や写真を入れるとここに出ます」の箱を出す。部品の無い種類（外枠が読むお知らせバナー・ヘッダー・フッター）は「ページの上か下の決まった場所に出ます」の箱
 - コアのセクション（`.sugar-section`）のプレビューは、四方に 0.75rem の透明な枠を足して中身を内側へ寄せる（点線の輪郭はセクションの内側に描くので、左右と上下の余白が 0 のセクションでは文にかぶるため）。テーマのセクションには何も足さない。テーマのセクションの中身が端まで来るなら、点線が文にかぶらないようセクションに自分の余白を持たせる
 - 仮のセクションは、セクションの属性（`data-section`）・`on…` の属性・スクリプトと埋め込みを外し、ページにすでにある `id` も外してから差し込む。部品の中で `@once` の印（開いた時の動き・ページ内のリンク先）はテスト用のセクションにも付くことがあるが、試しの間だけで、保存した後の描き方は変わらない
 
@@ -324,13 +328,14 @@
 
 ### 公式テーマのセクションとパターン: 角砂糖と kinari（ADR 0039 段階 4。fashion と botanica は下の「公式テーマのパターン」）
 
-どのパターンも、最初の 1 つ（`default`）は並びの形にする前のトップと同じ見た目（今の店の見た目を変えない）。部品は `views/sections/{種類}/{パターン}.blade.php`。お知らせバナーとフッターは外枠（`layout`）が `$sections->get(…)` で読むので、`sections/` に部品を置かない（置くとトップの中にも描かれる）。フッターは外枠がパターンで描き分け、セクションの属性（`data-section`）は付けない（外枠はどの画面にも出るので、自由なページのプレビューにトップのセクションの属性が混ざる）。外枠が App のリンクを 1 つだけ置く決まり（`ThemeTest`）なので、フッターの形は 1 つにして class だけを替える。
+どのパターンも、最初の 1 つ（`default`）は並びの形にする前のトップと同じ見た目（今の店の見た目を変えない）。部品は `views/sections/{種類}/{パターン}.blade.php`。お知らせバナー・ヘッダー・フッターは外枠（`layout`）が `$sections->get(…)` で読むので、`sections/` に部品を置かない（置くとトップの中にも描かれる）。ヘッダーとフッターは外枠がパターンで描き分け、セクションの属性（`data-section`）は付けない（外枠はどの画面にも出るので、自由なページのプレビューにトップのセクションの属性が混ざる）。外枠が App のリンクを 1 つだけ置く決まり（`ThemeTest`）なので、フッターの形は 1 つにして class だけを替える。
 
 **角砂糖（`default`）**。セクションの間の余白は外枠の `main` の間隔（トップ `gap-24`・自由なページ `gap-16`）。自由なページの雛形（`pages.page`）はヒーロー・商品の並び・カテゴリ・約束とコアの汎用のセクション 13 個（で 8 種類を足した。トップにもコアの汎用のセクション 13 個すべてを置ける。2026-10-30、運営の判断）、最初は「見出しと文」
 
 | 種類 | パターン | 中身 |
 |---|---|---|
 | `announcement` お知らせの帯 | — | 外枠の上の黒い帯（1 ページに 1 つ） |
+| `header` ヘッダー（外枠） | `default` ロゴと検索の欄（左にロゴ、真ん中に検索の欄、右に道具、下にメニュー）・`centered` ロゴを中央に・`compact` 細い 1 行 | 下の「ヘッダー」 |
 | `hero` ヒーローとショップの説明 | `default` 写真の帯と説明・`full` 全面（写真に文を重ねる）・`split` 左右・`grid` 格子（文の箱と写真 3 枚） | 写真・英字の一言・見出し・文・説明の写真 2 枚・ボタンの文字と行き先（下の「ヒーローのボタン」） |
 | `products` 商品の並び（新しい種類。前はトップの画面が決まって描いた新着） | `default` 4 列（スマホ 2 列）・`large` 2 列で大きく（4 点）・`scroll` 横に流れる（パソコンで 5 点） | 英字の一言・見出し・商品（選ばなければトップでは新着 8 点。自由なページでは空） |
 | `categories` カテゴリ | `default` カード（帯の地）・`circle` 丸・`bento` 大小のタイル | カテゴリ（無ければ区画を出さない） |
@@ -342,6 +347,7 @@
 | 種類 | パターン | 中身 |
 |---|---|---|
 | `announcement` お知らせバナー | — | 外枠の上のバナー（1 ページに 1 つ） |
+| `header` ヘッダー（外枠） | `default` 案内とロゴを中央に（左にメニューと案内、中央に店の名前）・`centered` ロゴを大きく中央に・`compact` 細い 1 行 | 下の「ヘッダー」 |
 | `hero` ヒーロー | `default` 写真に重ねる・`split` 左右・`grid` 格子（文と写真 3 枚） | 見出し・文・写真・写真 2・写真 3（2 と 3 は格子だけ）・ボタンの文字と行き先（下の「ヒーローのボタン」） |
 | `categories` カテゴリ | `default` 四角・`circle` 丸・`bento` 大小のタイル | カテゴリ（飛び先 `#category`） |
 | `looks` コーディネート | `default` 帯に文章と写真・`two` 2 列・`three` 3 つ | 見出し・文・写真の組 4 つまで（見出しと写真が無ければ出さない。飛び先 `#looks`） |
@@ -357,10 +363,31 @@
 - **ヒーローのボタン**（4 つの公式テーマとも）: ヒーローの欄 `button_label`（`text`、20 文字まで）と `button_link`（`link`。店の中のパスか `https://` の URL だけ。`javascript:`・`data:`・`//` で始まる別のホスト・`http://` は保存で断る）。どのパターンも同じ部品（角砂糖・kinari は `partials/hero-text`、fashion・botanica は `sections/partials/hero-copy`）で `<a data-test="hero-button">` に出す。空なら今までの文字と行き先（角砂糖「商品一覧を見る」・fashion「コレクションを見る」・botanica「植物を探す」は商品一覧、kinari「新着を見る」は同じページの新着 `#new`）。見本（`example`）には今までの文字（と商品一覧の `/products`。kinari は行き先を書かない）を入れた。kinari の「カテゴリから探す」はそのまま（カテゴリのセクションがあるときだけ）
 - 見本（`example`）は、カテゴリ（店ごとの ID になるので書けない）と角砂糖のフッター（文の欄が無い）を除くすべての種類に書いた（「季節のおすすめ」「ここにお店の説明を書きます。」など。商品の並びは新着）。写真は空なので、写真が要るセクション（kinari のコーディネート・季節の特集）は、足しただけでは写真を選ぶまで出ない
 
+### ヘッダー（外枠のセクション）
+
+4 つの公式テーマとも、ヘッダーはトップ（`home`）の並びに 1 つだけ置けるセクション `header`（`limit: 1`）。フッターと同じく外枠（`layout`）が `$sections->get('header')` でパターンと値を読んで描き、`sections/` に部品を置かない・セクションの属性（`data-section`）を付けない。トップの `types` と最初の並びの先頭（お知らせバナーの次）にあり、自由なページの `types` には入れない（外枠がすべての画面で読むので、自由なページに置いても意味が無い）。
+
+| パターン | 角砂糖 | kinari | fashion | botanica |
+|---|---|---|---|---|
+| `default`（今までの形） | 左にロゴ、真ん中に検索の欄、右に会員とカート、下にメニュー | 左にメニュー（開け閉め）と案内、中央に店の名前、右に道具 | 左に案内、中央に店の名前、右に道具（狭い画面では案内が 2 行目） | 左に一言、中央に店の名前、右に道具、下に案内 |
+| `centered` | 左に開け閉めのメニュー、中央にロゴ、右に道具 | 同じ形で店の名前を大きく（案内の並びは無い） | 同じ形で店の名前を大きく | 同じ形で、店の名前の下に一言 |
+| `compact` | 細い 1 行（店の名前・メニュー・道具） | 同じ | 同じ | 同じ（一言は出さない） |
+
+- 欄: `search`（商品の検索。`choice` の `show`・`hide`。選ばなければ出す）・`account`（ログイン・マイページの入口。同じ）・繰り返しのメニュー（`items`。`label` 文字 20 文字まで・`url` 行き先〔`link`〕、**8 つまで**）。botanica だけ一言 `tagline`（`text`、40 文字まで）
+- **カートはどの形でも出す**。印は今までどおり `data-cart-link`・`data-cart-count`（核の `cart.js` が数を書き換える）。会員の入口は `data-test="account-link"`（`account` が `hide` なら置かない）
+- 検索の入口: 角砂糖の `default` は `/products` へ `q` を GET で送る欄（`role="search"`）、ほかは商品の一覧（検索の欄がある画面）への絵柄のリンク（`data-test="header-search"`）。kinari の前の見た目だけの検索の絵柄（押しても何も起きなかった）は本物のリンクにし、見た目だけのお気に入りの絵柄は外した（お気に入りの App を使っていない店では押す先が無いため）
+- メニュー: 文字と行き先のそろった項目だけを出す。1 つも無ければ今までの項目（すべての商品・メニューに載せた自由なページ〔`$navPages`〕・ご注文の確認など、テーマごとの今の並び）。行き先は核の `link` の確認を通ったもの（店の中のパスか `https://` の URL。`javascript:`・`data:`・`//` で始まる別のホスト・`http://` は保存で断る）。文字は `{{ }}` で出す
+- 狭い画面で案内を開け閉めにする形（`centered`・`compact`、kinari の `default`）は `<details data-motion-menu>` と `[data-motion-menu-panel]`（JS が無くても開け閉めでき、閉じる動きと Esc は核の `motion.js`）。`compact` の広い画面では 1 行に並べ、項目が多ければ折り返す（隠して減らさない）。どの形もスマホの幅（390px）で横にはみ出さない（`theme-patterns.spec.js`。長い文字のメニュー 8 つで確認する）
+- **ヘッダーを隠した・並びから外した店は今までの形**で描く（検索・会員の入口・今までのメニュー）。今の店の保存した並びには `header` が無いが、マイグレーションで足さない（無ければ今と同じ見た目）
+- botanica の一言: ヘッダーが無い・隠した・まだ何も入れていない（保存していない店の最初の並び。`SectionView::isEmpty()`）ときは今までの「Plants for everyday life.」。ほかは入れたとおりで、空なら出さない
+- 外枠の部品は各テーマの `partials/header.blade.php`（形）・`header-tools`（道具）・`header-links`（メニューの項目）。外枠が値を読み、`pattern`・`showSearch`・`showAccount`・`menu`（そろった項目の並び）を渡す
+- 編集の画面の「＋ セクションを足す」の絵は、パターンごとに `header-standard`・`header-centered`・`header-compact`
+
 ### 管理画面の API（編集の画面のため）
 
 - `GET /api/tenants/{店}/themes/{テーマ}/pages/home`: `schema`（種類の宣言。`patterns`・`blocks`・`max_blocks`・`limit` と、見本 `example`〔`{ values, items }`。欄はすべてそろえ、空は null〕・`example_blocks` も。見本を書かない種類には出ない。ワイヤーフレームの画像を書いた種類には `wireframes`〔パターン => アイコンの名前〕）・`page`（`name`・`label`・`fixed`・`free`・`types`・`default`・`max_sections`）・`shop_page`（自由なページの `id`・`title`・`slug`・`status`・`url`。トップでは `null`）・`version`・`sections`（下書きの並び。まだ無ければ最初の並びを空の値で）。ページの名前は `home` か自由なページの `page-{ID}`（下の「自由なページ」）
 - `PUT …/pages/home/draft`: `{ version_id, revision, sections: [ { id?, type, pattern?, hidden?, values?, items?, blocks? } ] }` で並びをまとめて置き換える（ID の無いセクションは新しく足したセクションとして ID が付く）。宣言に無い種類・パターン・ブロック・欄、上限の超え、ID の重なりはパスつきの 422（`sections.0.pattern` など）。古い改訂は 409
+- 外枠が読むセクション（上の `limit` の次の項目）: `schema` の種類に `layout`（`top` か `bottom`）が付く。自由なページの `GET` は `layout`（トップの下書きの外枠のセクションの並び。トップでは `null`）を返し、自由なページの `PUT …/draft` は `layout: [ セクション ]` も受ける（同じ改訂で、トップの下書きの並びの同じ ID・同じ種類のセクションだけを差し替える。ID の無いものはまだ無い外枠のセクションとして上は先頭・下は最後に足す。送らなかった外枠のセクションとほかのセクションは動かない。外枠のセクションでない種類・ほかのセクションの ID・`limit` の超えはパスつきの 422〔`layout.0.type` など〕。変わらなければトップは書かない）。トップの `PUT` は `layout` を断る（`sections` に入れて送る）
 - `POST …/pages/home/publish`: `{ version_id, revision }`。公開はバージョンごと（すべてのページ）
 - `POST …/pages/home/preview`: 下書きのプレビューの署名つきのリンク（`{ url, expires_at }`。30 分。閲覧の段階から）。編集の画面の真ん中の枠に開く（上の「下書きのプレビュー」）
 - `GET …/themes/{テーマ}/style`・`PUT …/themes/{テーマ}/style/draft`: 見た目（カラーパレット・主な色・フォント・角の丸み）の宣言と下書きの値（下の「見た目」）
@@ -369,7 +396,7 @@
 
 ### 公式テーマのパターン（ADR 0039 段階 4）
 
-公式テーマのセクションの種類と、種類ごとの見た目のパターン（部品は `views/sections/{種類}/{パターン}.blade.php`）。最初に書いたパターンが既定で、今までのトップの見た目のまま（作り直す前の店の見た目は変わらない）。どのパターンもスマホの幅（390px）で横にはみ出さない（ブラウザのテスト `theme-patterns.spec.js`）。お知らせバナー（`announcement`）は外枠が読むので、どのテーマもパターンを持たない（1 ページに 1 つ）。
+公式テーマのセクションの種類と、種類ごとの見た目のパターン（部品は `views/sections/{種類}/{パターン}.blade.php`）。最初に書いたパターンが既定で、今までのトップの見た目のまま（作り直す前の店の見た目は変わらない）。どのパターンもスマホの幅（390px）で横にはみ出さない（ブラウザのテスト `theme-patterns.spec.js`）。お知らせバナー（`announcement`）は外枠が読むので、どのテーマもパターンを持たない（1 ページに 1 つ）。ヘッダー（`header`）は 4 つのテーマとも外枠が読み、パターンは 3 つ（上の「ヘッダー」）。
 
 | テーマ | 種類 | パターン（最初が既定） |
 |---|---|---|
@@ -606,7 +633,7 @@ HTML の分かる店の人が自分で形を作る「自由な HTML」と、HTML
 - **公式テーマの役目**: 角砂糖は `hero`・`categories`・`products`・`promises`、kinari・fashion・botanica は `hero`・`categories`・`new_arrivals` と `favorites`（商品の並び）・`promises`。自由なページに新着を置けない fashion・botanica は、自由なページでは `favorites` を使う
 - **値**: セクションの見本（`example`・`example_blocks`）に、雛形ごとの上書きを重ねる。写真は入れず、文は「ここに〜を書きます」の形。作り話の実績・お客さんの声・数（「創業 30 年」のような数と単位・西暦）を書かない（年表の年は「〇〇〇〇 年」。テストで見る）
 - **置けない種類と上限**: そのページに置けない種類・無いパターン・1 つのページに置ける数（`limit`）を越える分は飛ばす。最後はいつもの保存（ページのセクションの並びの確認）を通る。1 つも置けない雛形は断る（422）
-- **作り直すとき**は、今の並びのうちページに描く部品の無いセクション（お知らせバナー・フッターのように外枠が `$sections->get` で読むセクション）を残す（最初に描くセクションより前のものは先頭、後ろのものは最後）。残したセクションも `limit` に数える。決まった並びのページ（`pages` を書かないテーマ）は作り直せない
+- **作り直すとき**は、今の並びのうちページに描く部品の無いセクション（お知らせバナー・ヘッダー・フッターのように外枠が `$sections->get` で読むセクション）を残す（最初に描くセクションより前のものは先頭、後ろのものは最後）。残したセクションも `limit` に数える。決まった並びのページ（`pages` を書かないテーマ）は作り直せない
 - **API**: `GET …/themes/{テーマ}/pages/{ページ}` の `templates`（雛形ごとに `name`・`label`・`use`・`rows: [{ type, pattern, label, wireframe, from }]`・`skipped`。`from` は `theme` テーマの役目のセクション・`fallback` 役目の代わりのコアのセクション・`core` コアのセクション）、`POST …/pages/{ページ}/template`（`version_id`・`revision`・`template`。下書きに入るだけ。運用の段階から。古い改訂は 409）。自由なページを作るときは `POST …/shop-pages` に `template`（ショップで使っているテーマの下書きに入れる。ページを作るのと同じトランザクション）。`GET …/shop-pages` の `templates` は、ショップで使っているテーマの自由なページでの並び
 - 雛形の名前は消さない・変えない（管理画面と API が使う）
 
@@ -622,40 +649,127 @@ App（プラグイン）もセクションの種類を足せる（動画・地�
 - 外から埋め込まない App のセクションもある（2026-11-05、App「おすすめのセクション」の `app_recommendations_related`・`app_recommendations_recent`・`app_recommendations_ranking`。ADR 0071）。並べる商品は App の composer が部品に `$recommended`（`list<ListingCard>`。ショップに出ていていま買えるものだけ）で渡す。テーマが `sections/app_recommendations_…` を置いて描き直すときも同じ変数が届く。並べる商品が無ければセクションごと描かない（プレビューでは形と案内の一言）。見た目はコアのセクション「商品の並び」（`sugar-products`。「横に流れる」は `sugar-products__grid--scroll`）
 - **店のデータを並べる App のセクション**（ADR 0072。App「お知らせ・ブログ」の `app_blog`「新着のお知らせ」）は枠を持たず、並べるものが `$section->app->content` に入る（App が決めた形。`app_blog` は `NewsSection`: `items`〔`PostCard` の並び。下の「お知らせ・ブログ」〕・`moreUrl`〔一覧のパス〕）。並べるものが無ければショップではセクションを出さない（`content` が null。編集の画面のプレビューでは出す）。テーマが描き直すときもこの形だけを読み、DB には触らない
 
+## 親テーマ（子テーマの作り方。ADR 0028 の 2d。テーマ API 2 の付け足し）
+
+公式テーマ（例: kinari）を土台にして、**変えたい画面と宣言だけを持つ子テーマ**を作れる。子テーマも composer のパッケージで、形は公式テーマと同じ（サービスプロバイダの `boot` で `loadViewsFrom` と `ThemeRegistry` への登録）。Blade を持つので、信頼の段階は公式テーマと同じ（上の「テーマの形」。入れる前にコードを読む。よその作者の子テーマは ADR 0020 の形式ができてから）。
+
+```json
+{
+    "theme_api": 2,
+    "parent": { "theme": "kinari", "version": "^0.1" },
+    "motion": "rich",
+    "sections": {
+        "hero": { "label": "ヒーロー", "fields": { "heading": { "type": "text", "label": "見出し", "max": 60 }, "lead": { "type": "text", "label": "一言", "max": 40 } } },
+        "banner": { "label": "バナー", "fields": { "text": { "type": "text", "label": "文", "max": 60 } } }
+    },
+    "style": { "palettes": { "night": { "label": "夜", "colors": { "canvas": "#ffffff", "ink": "#111111", "accent": "#1c1c1a" } } } }
+}
+```
+
+```php
+public function boot(ThemeRegistry $themes): void
+{
+    $this->loadViewsFrom(__DIR__.'/../resources/views', 'theme-kinari-night');
+
+    $themes->register(new ThemeDefinition(
+        name: 'kinari-night',
+        label: 'kinari 夜',
+        themeApi: 2,
+        views: 'theme-kinari-night',
+        // 子テーマは CSS を持たなくてよい（null。親の CSS だけで描く）
+        stylesheet: 'vendor/example/theme-kinari-night/resources/css/theme.css',
+        manifest: __DIR__.'/../theme.json',
+    ));
+}
+```
+
+見本は `tests/Support/Themes/child`（親は `tests/Support/Themes/parent`）。
+
+### parent の書き方
+
+- `theme` は親のテーマの名前（英小文字で始まる英小文字・数字・ハイフン）、`version` は合わせて作った親のバージョンの範囲（composer の範囲の書き方。`^0.1`・`~1.2.0`・`>=1.0 <2` など。64 文字まで）。ほかのキーは書けない
+- 親のバージョンは親のパッケージのバージョン: composer の記録（親の `theme.json` と同じフォルダの `composer.json` の `name` で引く。入れた場所がそのフォルダのときだけ）、無ければその `composer.json` の `version`
+- 形が違う（キーが足りない・知らないキー・名前の形・範囲として読めない）・**自分を親にした**・`sections`・`pages`・`style` が `{…}` の形でない・見本の絵が自分のフォルダの外、は登録で止まる（アプリが起動しない。書き間違い）
+
+### 宣言の引き継ぎ
+
+子の `theme.json` を親の `theme.json` に重ねてから、ふつうのテーマと同じ確認（セクションの宣言・見た目・動き）を通す。**書かなければ親のまま、書いたものは足すか同じ名前を上書きする。親の宣言を消すことはできない**。
+
+| キー | 重ね方 |
+|---|---|
+| `sections` | セクションの名前ごと。同じ名前は子の宣言で**丸ごと**上書き（欄を 1 つ足したいときも、そのセクションの宣言を全部書く）、新しい名前は親の後ろに足す |
+| `pages` | ページの名前ごとに丸ごと上書きか足す（新しいセクションをトップに置くなら `pages.home` を書き直す） |
+| `style` | `palettes`・`fonts`・`radius` は名前ごとに上書きか足す、`tokens` は親に足す、`accent` は上書き（上限の数〔色の組 6 つなど〕は重ねた後で数える） |
+| `motion` | 上書き |
+| `screenshot` | 書けば子のフォルダの絵、書かなければ親の絵 |
+
+### 画面の探し方
+
+- 子テーマで描く間は、**子の名前空間も親の名前空間も「子のフォルダ → 親のフォルダ」の順に探す**（`App\Storefront\View\ThemeViews`）。子に無い画面（外枠・トップなど）は親のものを使い、親の画面の中の `@include('theme-kinari::sections.hero')` や `@include('theme-kinari::partials.header')` も、子が同じパス（`resources/views/sections/hero.blade.php` など）に置けば子のものに替わる。親の Blade を書き換えずに、部品 1 つから差し替えられる
+- セクションの部品（`sections.<種類>.<パターン>`・`sections.<種類>`）も同じ順。子が足したセクションの部品は子に置く
+- テーマが持たなくてよい画面（`StorefrontView::CORE_PAGES`。カート・注文の入力など）は **子 → 親 → コア** の順
+- 描き終えたら戻す。同じ処理で親のテーマの店を描いても、子の画面は混ざらない（Blade が覚えたパスも重ねる時と戻す時に忘れさせる）
+- 子の画面から親の画面を `@extends('theme-kinari::layout')` のように親の名前空間で書いてよい（子テーマで描く間は、それも子 → 親の順）
+
+### CSS
+
+- 外枠は `@vite([...$theme->stylesheets(), $storefrontScript])` と書く（公式テーマ 4 つはこの形）。`stylesheets()` は子テーマなら**親の CSS、子の CSS の順**（同じ強さの規則は後の子が勝つ）、ふつうのテーマは自分の CSS だけ。前の書き方 `@vite([$theme->stylesheet, …])` は自分の CSS しか読まないので、子テーマの親になる外枠には使わない
+- 子の CSS は任意（`stylesheet: null`）。親の CSS にあるクラスだけで描けるなら要らない。親の CSS は親の Blade にあるクラスしか作っていないので、子の画面で新しい Tailwind のクラスを使うなら子の CSS を持つ
+- 子の CSS で Tailwind の土台の規則（preflight）を読み直さない（後から読む子の土台の規則が、親の土台の規則を上書きしてしまう）。足したい規則と、子の画面で使うクラスだけを作る
+- 子の CSS も `vite.config.js` の入口に足す
+
+### 中身の値
+
+店の人が入れた中身（セクションの値・見た目の値。店 × テーマ × バージョン）は**子テーマ自身の名前で持つ**。親と共有しない（親の中身を直しても子の店は変わらない）。子テーマへ切り替えたときの扱いは、ほかのテーマへの切り替えと同じ（共通のセクションをコピーする。上の「自由なページ」の「テーマを替えたとき」）。
+
+### 使えなくなる条件
+
+次の子テーマは登録はされるが**使えない**。入っていないテーマと同じ扱いで、選べず（管理画面・`storefront:theme`）、選んでいた店は既定のテーマで描く。管理画面の「デザイン」のテーマの一覧（`GET /api/tenants/{店}/themes` の `unavailable`）に理由つきで出る（選ぶボタンは出ない）。店の中身の値は消えないので、直せば元に戻る。
+
+- 親テーマが入っていない
+- 親のバージョンが `version` の範囲の外（親を更新したとき）
+- 親のバージョンが分からない（親の `composer.json` に `version` も composer の記録も無い）
+- 親も子テーマ（親子は 1 階層だけ）
+- 親と重ねた宣言が確認を通らない（親の更新で、子が上書きしたセクションの名前の決まりなどに合わなくなった場合も）
+
+親は全部のテーマの登録の後に探す（サービスプロバイダの `boot` の順は決まっていないので、子が親より先に登録されてよい）。
+
 ## テーマが持つ画面と、店頭が渡すデータ
 
 すべての画面に `$theme`（ThemeDefinition）と `$shop`（ShopView）を渡す。
 
+**テーマが必ず持つ画面は `layout`・`home`・`products`・`product`・`error` の 5 つだけ**（ADR 0028 の 4）。表の「任意」の画面は、テーマが同じ名前の画面を持てばそれで、無ければコアの既定の画面（`storefront.<名前>`。テーマの `layout` の中に描く）で描く。どの名前が任意かは `StorefrontView::CORE_PAGES` の 1 か所で決める。購入まわり（`cart`・`checkout`・`checkout-confirm`・`checkout-complete`・`order-lookup`・`order`）と `legal` は で任意にした（公式テーマ 4 つも持たない。下の「購入まわりの画面」）
+
 | 画面 | いつ | 渡すデータ |
 |---|---|---|
-| `layout` | 他の画面が `@extends` する枠 | なし（`@vite($theme->stylesheet)` を head に置き、`<html lang="ja" data-motion="{{ $theme->motion }}">` で動きの強さを出す。下の「動き」）。`<head>` のタイトルと説明はコアの部品 `<x-storefront::seo :seo="$seo">@yield('title', $shop->name)</x-storefront::seo>` を 1 行（下の「検索と共有」） |
+| `layout` | 他の画面が `@extends` する枠 | なし（`@vite([...$theme->stylesheets(), $storefrontScript])` を head に置き（子テーマのときは親の CSS と子の CSS の両方。下の「親テーマ」）、`<html lang="ja" data-motion="{{ $theme->motion }}">` で動きの強さを出す。下の「動き」）。`<head>` のタイトルと説明はコアの部品 `<x-storefront::seo :seo="$seo">@yield('title', $shop->name)</x-storefront::seo>` を 1 行（下の「検索と共有」）。ページの移り変わりはコアの部品 `<x-storefront::page-transition />` を `<head>` に 1 行（下の「動き」の「ページの移り変わり」） |
 | `home` | 店のトップ | `$listings`: `list<ListingCard>`（公開中の商品だけ、新しい順）。セクションはすべての画面に渡す `$sections`（上の「テーマ API 2」）。`$page`: `PageView`（公開したセクションの並び。上の「ページのセクションの並び」） |
 | `products` | 商品の一覧（すべて・カテゴリごと） | `$list`: `ProductListView`（下を参照） |
-| `product` | 商品の詳細 | `$productDiscounts`: その商品に今使える自動の割引の名前（`list<string>`。コアの部品 `<x-storefront::product-discounts :names="$productDiscounts ?? []" />` を価格の下に置く。下の「自動の割引」）。`$product`: `ProductView`（`card`（`ListingCard`）・`description`（説明のブロックの文をつないだ素の文）・`photos`（`list<ListingPhoto>`、並び順、alt は無ければ商品名）・`breadcrumbs`（主カテゴリまで）・`url`（正規の URL）・`blocks`（説明のブロック）・`specs`（仕様の表）・`options` と `variants`（種類。下の「商品の種類」）・`addons`（オプション。下の「商品のオプション」）、`summary()`（短い説明か説明の先頭）・`hasDescription()`・`hasVariants()`・`hasAddons()`）。説明と仕様の表はコアの部品で描く（下の「商品の説明」）。種類とオプションはコアの部品で選ばせる（下の「商品の種類」「商品のオプション」）。タイトル・説明・canonical・共有の見え方・構造化データは layout のコアの部品が出すので、テーマは書かない（下の「検索と共有」。`@section('head')` は layout の `@yield('head')` にほかの物を足す時だけ） |
-| `cart` | カート | `$cart`: `CartView`（`lines`（`list<{card, title, quantity, maxQuantity, lineTotal, lineTotalLabel, purchasable, notice, listingId}>`。`card` は販売を終えた商品では `null`。行の小計は `lineTotalLabel`（`¥7,660`）を出す）・`subtotal`・`count`、`subtotalLabel()`・`discountLabel()`（値引き「−¥500」、無ければ null）・`discountName`（値引きの行の名前。クーポンは「クーポン（CODE）」、自動の割引は店が決めた名前。無ければ null）・`discountHint`（次に届く自動の割引の一言。無ければ null）・`shippingLabel()`（送料。下の「送料の見せ方」）・`shippingNote()`（送料の添え書き。無ければ null）・`freeShippingNote()`・`totalLabel()`・`couponCode`・`couponNotice`（使えない理由）・`taxBreakdown()`（税率ごとの内訳。下の「税率ごとの内訳」）・`points`（ポイント。下の「ポイント」）・`isEmpty()`・`hasNotices()`）。クーポンの欄はコアの部品 `<x-storefront::coupon-form :cart="$cart" />`（下）。数は `route('storefront.cart.quantity', ['listingId' => …])` へ `quantity` を、外すは `route('storefront.cart.remove', …)` へ POST（`@csrf`）。数の変更は「− 数 +」のボタンで 1 つ減らした・増やした数を送る形にすると JS なしで動く |
-| `checkout` | 注文の入力 | `$cart`（CartView。`needsShipping()` が偽ならお届け先の欄を出さない。下の「ダウンロード販売・送らない品」）、`$form`: `CheckoutForm`（`value(key)`・`name(key)`・`id(key)`・`error(key)`・`hasErrors()`・`sameAsBuyer()`・`prefectures()`・`giftAvailable()`・`gift()`・`optInOffer()`・`optIn()`・`delivery()`・`orderFields()`。key は `buyer.name` など）。`route('storefront.checkout.submit')` へ POST（`@csrf`）。項目は buyer[email・name・phone・postal・prefecture・city・line1・line2]、same_as_buyer、recipient[…]、贈り物の gift[on・sender・message]（コアの部品が出す。下の「贈り物」）、お知らせのメールの opt_in（コアの部品が出す。下の「お知らせのメールを受け取る」）、お届け日時の delivery[date・slot]（コアの部品が出す。下の「お届け日時」）、注文の項目の fields[<欄の ID>]（コアの部品が出す。下の「注文の項目」） |
-| `checkout-confirm` | 注文の最終確認（特商法） | `$order`: `CheckoutSummary`（`cart`・`input`（`buyer`・`recipient`・`gift`（贈り物の差出人とメッセージ。贈り物でなければ null。下の「贈り物」））・`delivery`・`returns`・`orderKey`・`payable`、`paymentMethod()`・`paymentTiming()`・`addressLine()`・`fingerprint()`・`unavailableNotice()`・`deliveryLabel()`（お届け日時のご希望。下の「お届け日時」）・`orderFields`（注文の項目の値。下の「注文の項目」））、`$flash`（`error`: 内容が変わったなど）。`paymentMethod()`・`paymentTiming()` の文は、店が選んだ支払いの手段のうちその注文の額で使えるものからコアが作る（ADR 0058。カードだけなら今までの文、いくつかあれば「クレジットカード・コンビニ払い・PayPay（次の決済代行の画面でお選びいただけます）」、コンビニ払いがあれば払う期限の文。お届け日を選んだ注文はコンビニ払いを出さず、店が使っていれば「お届け日をご指定のご注文は、コンビニ払いをお選びいただけません」を添える〔ADR 0059〕。テーマはそのまま出す）。分量・支払総額・支払いの方法と時期・引き渡しの時期・返品の条件を、確定のボタンの前にまとめて出す。合計の下に税率ごとの内訳 `<x-storefront::tax-breakdown :taxes="$order->cart->taxBreakdown()" />`、軽減税率の商品の名前に「※」（`$line['card']?->reducedTax()`）。確定は `route('storefront.checkout.place')` へ POST（`@csrf`、隠しの `order_key` と `fingerprint`）。確定すると Stripe の支払いの画面へ移る。`payable` が偽（店の支払いの準備ができていない）なら、フォームの代わりに `unavailableNotice()` を出す。銀行振込・代金引換（ADR 0074）を選んだ注文は、`paymentMethod()`・`paymentTiming()` が手段ごとの文になり、代引きは合計の欄の送料・ポイントの下に「代引き手数料」の行（`$order->cart->paymentFeeLabel()`。無ければ null。合計 `totalLabel()` と税率ごとの内訳は手数料を含む）、確定のボタンの下の一言は `placeNote()`（Stripe へ移る・振込先を通知する・お届けの時に払う） |
-| `checkout-complete` | 注文を受け付けた画面 | `$receipt`: `OrderReceipt`（`number()`・`totalLabel()`・`paid`（Webhook で確認した支払い）・`returned`（Stripe の画面から戻った印。支払いの証拠にしない）・`cancelled`（取り消した注文）・`cancelledForExpiry`（払われないまま期限が過ぎて取り消した。偽なら運営の取消）・`free`（合計 0 円で支払いが要らずに確定した注文。「お支払いへ進む」を出さない）・`gift`（贈り物の状況。贈り物でなければ null。下の「贈り物」）・`payment`（支払いの状況 `PaymentState`）・`direct()`（銀行振込・代引きで、まだ払われていない。ADR 0074））、`$flash`（`error`: 支払いの画面を用意できなかったなど）。払っていなければ `route('storefront.checkout.pay')` へ POST する「お支払いへ進む」（`direct()` が真なら出さず、`<x-storefront::direct-payment :payment="$receipt->payment" />` で振込先・期限か代引きの案内を出す）。個人情報は渡さない |
-| `order-lookup` | ご注文の確認（会員が無い間） | `$orderNumber`（入れ直しのための注文番号）、`$flash`（`error`）。`route('storefront.orders.find')` へ POST（`@csrf`、`order_number`・`email`） |
-| `order` | ご注文の状況 | `$order`: `OrderView`（`number()`・`status`・`statusLabel`・`placedAt`・`items`（`title`・`quantity`・`amountLabel`・`reduced`〔軽減税率の対象。名前に「※」を添える〕）・`discounts`（`title`・`amountLabel`。クーポン・定期便の値引きと「ポイントのご利用」。税率ごとに分けた行は同じ名前で 1 つにまとめてある）・`points`（ポイントの付く予定・付いた。下の「ポイント」）・`shippingLabel`・`totalLabel`・`taxes`（税率ごとの内訳 `TaxBreakdown`。合計の下に `<x-storefront::tax-breakdown :taxes="$order->taxes" />`）・`shipments`（`carrier`・`trackingNumber`・`shippedAt`）・`links`（App のリンク。下の「App のご注文のリンク」）・`cancelled()`・`gift`（贈り物の状況。メールで使う。画面への入口は `links` の App のリンク）・`hidePrices`（贈り物の注文。納品書や受け取る人の目に触れうる所で値段を出さない印）・`payment`（支払いの状況。下の「支払いの状況」）・`awaitingPayment()`（コンビニ払いの入金待ち）・`deliveryWish`（お届け日時のご希望の文。選ばなかった注文は null。下の「お届け日時」）・`fields`（注文の項目の値。下の「注文の項目」）・`charges`（代引き手数料などの行。`title`・`amountLabel`。送料の下に描く。ADR 0074））。名前・住所・電話は渡さない |
-| `legal` | 特定商取引法に基づく表記 | `$shop->legal` を表示する（空なら「準備中」） |
+| `product` | 商品の詳細 | `$productDiscounts`: その商品に今使える自動の割引の名前（`list<string>`。コアの部品 `<x-storefront::product-discounts :names="$productDiscounts ?? []" />` を価格の下に置く。下の「自動の割引」）。`$product`: `ProductView`（`card`（`ListingCard`）・`description`（説明のブロックの文をつないだ素の文）・`photos`（`list<ListingPhoto>`、並び順、alt は無ければ商品名）・`breadcrumbs`（主カテゴリまで）・`url`（正規の URL）・`blocks`（説明のブロック）・`specs`（仕様の表）・`options` と `variants`（種類。下の「商品の種類」）・`addons`（オプション。下の「商品のオプション」）、`summary()`（短い説明か説明の先頭）・`hasDescription()`・`hasVariants()`・`hasAddons()`）。説明と仕様の表はコアの部品で描く（下の「商品の説明」）。種類とオプションはコアの部品で選ばせる（下の「商品の種類」「商品のオプション」）。タイトル・説明・canonical・共有の見え方・構造化データは layout のコアの部品が出すので、テーマは書かない（下の「検索と共有」。`@section('head')` は layout の `@yield('head')` にほかの物を足す時だけ）。写真はコアの部品 `<x-storefront::photo-slider>` で描く（下の「動き」の「写真のスライダー」） |
+| `cart` | カート（任意。無ければコアの既定の画面 `storefront.cart`） | `$cart`: `CartView`（`lines`（`list<{card, title, quantity, maxQuantity, lineTotal, lineTotalLabel, purchasable, notice, listingId}>`。`card` は販売を終えた商品では `null`。行の小計は `lineTotalLabel`（`¥7,660`）を出す）・`subtotal`・`count`、`subtotalLabel()`・`discountLabel()`（値引き「−¥500」、無ければ null）・`discountName`（値引きの行の名前。クーポンは「クーポン（CODE）」、自動の割引は店が決めた名前。無ければ null）・`discountHint`（次に届く自動の割引の一言。無ければ null）・`shippingLabel()`（送料。下の「送料の見せ方」）・`shippingNote()`（送料の添え書き。無ければ null）・`freeShippingNote()`・`totalLabel()`・`couponCode`・`couponNotice`（使えない理由）・`taxBreakdown()`（税率ごとの内訳。下の「税率ごとの内訳」）・`points`（ポイント。下の「ポイント」）・`isEmpty()`・`hasNotices()`）。クーポンの欄はコアの部品 `<x-storefront::coupon-form :cart="$cart" />`（下）。数は `route('storefront.cart.quantity', ['listingId' => …])` へ `quantity` を、外すは `route('storefront.cart.remove', …)` へ POST（`@csrf`）。数の変更は「− 数 +」のボタンで 1 つ減らした・増やした数を送る形にすると JS なしで動く |
+| `checkout` | 注文の入力（任意。無ければ `storefront.checkout`） | `$cart`（CartView。`needsShipping()` が偽ならお届け先の欄を出さない。下の「ダウンロード販売・送らない品」）、`$form`: `CheckoutForm`（`value(key)`・`name(key)`・`id(key)`・`error(key)`・`hasErrors()`・`sameAsBuyer()`・`prefectures()`・`giftAvailable()`・`gift()`・`optInOffer()`・`optIn()`・`delivery()`・`orderFields()`。key は `buyer.name` など）。`route('storefront.checkout.submit')` へ POST（`@csrf`）。項目は buyer[email・name・phone・postal・prefecture・city・line1・line2]、same_as_buyer、recipient[…]、贈り物の gift[on・sender・message]（コアの部品が出す。下の「贈り物」）、お知らせのメールの opt_in（コアの部品が出す。下の「お知らせのメールを受け取る」）、お届け日時の delivery[date・slot]（コアの部品が出す。下の「お届け日時」）、注文の項目の fields[<欄の ID>]（コアの部品が出す。下の「注文の項目」） |
+| `checkout-confirm` | 注文の最終確認（特商法。任意。無ければ `storefront.checkout-confirm`） | `$order`: `CheckoutSummary`（`cart`・`input`（`buyer`・`recipient`・`gift`（贈り物の差出人とメッセージ。贈り物でなければ null。下の「贈り物」））・`delivery`・`returns`・`orderKey`・`payable`、`paymentMethod()`・`paymentTiming()`・`addressLine()`・`fingerprint()`・`unavailableNotice()`・`deliveryLabel()`（お届け日時のご希望。下の「お届け日時」）・`orderFields`（注文の項目の値。下の「注文の項目」））、`$flash`（`error`: 内容が変わったなど）。`paymentMethod()`・`paymentTiming()` の文は、店が選んだ支払いの手段のうちその注文の額で使えるものからコアが作る（ADR 0058。カードだけなら今までの文、いくつかあれば「クレジットカード・コンビニ払い・PayPay（次の決済代行の画面でお選びいただけます）」、コンビニ払いがあれば払う期限の文。お届け日を選んだ注文はコンビニ払いを出さず、店が使っていれば「お届け日をご指定のご注文は、コンビニ払いをお選びいただけません」を添える〔ADR 0059〕。テーマはそのまま出す）。分量・支払総額・支払いの方法と時期・引き渡しの時期・返品の条件を、確定のボタンの前にまとめて出す。合計の下に税率ごとの内訳 `<x-storefront::tax-breakdown :taxes="$order->cart->taxBreakdown()" />`、軽減税率の商品の名前に「※」（`$line['card']?->reducedTax()`）。確定は `route('storefront.checkout.place')` へ POST（`@csrf`、隠しの `order_key` と `fingerprint`）。確定すると Stripe の支払いの画面へ移る。`payable` が偽（店の支払いの準備ができていない）なら、フォームの代わりに `unavailableNotice()` を出す。銀行振込・代金引換（ADR 0074）を選んだ注文は、`paymentMethod()`・`paymentTiming()` が手段ごとの文になり、代引きは合計の欄の送料・ポイントの下に「代引き手数料」の行（`$order->cart->paymentFeeLabel()`。無ければ null。合計 `totalLabel()` と税率ごとの内訳は手数料を含む）、確定のボタンの下の一言は `placeNote()`（Stripe へ移る・振込先を通知する・お届けの時に払う） |
+| `checkout-complete` | 注文を受け付けた画面（任意。無ければ `storefront.checkout-complete`） | `$receipt`: `OrderReceipt`（`number()`・`totalLabel()`・`paid`（Webhook で確認した支払い）・`returned`（Stripe の画面から戻った印。支払いの証拠にしない）・`cancelled`（取り消した注文）・`cancelledForExpiry`（払われないまま期限が過ぎて取り消した。偽なら運営の取消）・`free`（合計 0 円で支払いが要らずに確定した注文。「お支払いへ進む」を出さない）・`gift`（贈り物の状況。贈り物でなければ null。下の「贈り物」）・`payment`（支払いの状況 `PaymentState`）・`direct()`（銀行振込・代引きで、まだ払われていない。ADR 0074））、`$flash`（`error`: 支払いの画面を用意できなかったなど）。払っていなければ `route('storefront.checkout.pay')` へ POST する「お支払いへ進む」（`direct()` が真なら出さず、`<x-storefront::direct-payment :payment="$receipt->payment" />` で振込先・期限か代引きの案内を出す）。個人情報は渡さない |
+| `order-lookup` | ご注文の確認（任意。無ければ `storefront.order-lookup`） | `$orderNumber`（入れ直しのための注文番号）、`$flash`（`error`）。`route('storefront.orders.find')` へ POST（`@csrf`、`order_number`・`email`） |
+| `order` | ご注文の状況（任意。無ければ `storefront.order`） | `$order`: `OrderView`（`number()`・`status`・`statusLabel`・`placedAt`・`items`（`title`・`quantity`・`amountLabel`・`reduced`〔軽減税率の対象。名前に「※」を添える〕）・`discounts`（`title`・`amountLabel`。クーポン・定期便の値引きと「ポイントのご利用」。税率ごとに分けた行は同じ名前で 1 つにまとめてある）・`points`（ポイントの付く予定・付いた。下の「ポイント」）・`shippingLabel`・`totalLabel`・`taxes`（税率ごとの内訳 `TaxBreakdown`。合計の下に `<x-storefront::tax-breakdown :taxes="$order->taxes" />`）・`shipments`（`carrier`・`trackingNumber`・`shippedAt`）・`links`（App のリンク。下の「App のご注文のリンク」）・`cancelled()`・`gift`（贈り物の状況。メールで使う。画面への入口は `links` の App のリンク）・`hidePrices`（贈り物の注文。納品書や受け取る人の目に触れうる所で値段を出さない印）・`payment`（支払いの状況。下の「支払いの状況」）・`awaitingPayment()`（コンビニ払いの入金待ち）・`deliveryWish`（お届け日時のご希望の文。選ばなかった注文は null。下の「お届け日時」）・`fields`（注文の項目の値。下の「注文の項目」）・`charges`（代引き手数料などの行。`title`・`amountLabel`。送料の下に描く。ADR 0074））。名前・住所・電話は渡さない |
+| `legal` | 特定商取引法に基づく表記（任意。無ければ `storefront.legal`） | `$shop->legal` を表示する（空なら「準備中」） |
 | `privacy` | プライバシーポリシー（ADR 0094。任意。無ければコアの既定の画面 `storefront.privacy`） | `$privacy`: `PrivacyPolicyView`（`title`〔「プライバシーポリシー」〕・`url`〔`/privacy`〕・`blocks`〔本文。コアの部品 `<x-storefront::description-blocks :blocks="$privacy->blocks" :heading="2" />` で描く〕）。本文の無い店では描かない（ショップは「見つかりません」）。下の「プライバシーポリシー」 |
 | `error` | 400・404・500 など | `$status`: HTTP の状態の番号 |
 | `page` | 自由なページ（ADR 0039 段階 3。任意。無ければコアの既定の画面 `storefront.page`） | `$page`: `PageView`（タイトル `title`・`url` と、公開したセクションの並び。上の「自由なページ」） |
 | `news` | お知らせの一覧（App「お知らせ・ブログ」の `/news`。ADR 0072。任意。無ければ App の既定の画面 `blog::news`） | `$news`: `NewsList`（`items`〔`list<PostCard>`。新しい順の 20 件〕・`categories`〔種類で絞るカード `list<{name, url, current}>`。先頭は「すべて」〕・`category`〔絞っている種類の名前か null〕・`page`・`lastPage`・`total`・`previousUrl`・`nextUrl`〔無ければ null〕・`feedUrl`〔Atom〕、`title()`）。URL はパスで、テーマは組み立てない |
 | `news-post` | お知らせの記事（`/news/{slug}` と管理画面からのプレビュー。ADR 0072。任意。無ければ `blog::post`） | `$post`: `PostView`（`title`・`url`・`publishedAt`〔プレビューの下書きでは null〕・`date()`〔2026.11.05〕・`isoDate()`・`category`〔種類の名前〕・`categorySlug`・`excerpt`・`photo`〔一覧の写真の `ShopPhoto` か null〕・`blocks`〔本文。コアの部品 `<x-storefront::description-blocks :blocks="$post->blocks" :heading="2" />` で描く〕・`plainText`・`updatedAt`・`paywall`〔有料の記事の案内。下の「有料の記事」〕）。タイトル・説明・canonical・Article の構造化データは layout のコアの部品が出す |
-| `password` | 準備中のショップの「準備中です」とパスワードの欄（任意。無ければコアの既定の画面 `storefront.password`） | `$flash`（`error`: パスワードが違う・回数が多すぎる）。`route('storefront.password.unlock')` へ POST（`@csrf`、`password`）。**外枠（layout）を `@extends` しない 1 枚の画面**にする（メニュー・カート・フッターのリンクは準備中の店の中を見せる・押しても戻ってくるだけ）。`<head>` に `<meta name="robots" content="noindex, nofollow">` と `@vite([$theme->stylesheet, $storefrontScript])`。App は差し込まれない |
+| `password` | 準備中のショップの「準備中です」とパスワードの欄（任意。無ければコアの既定の画面 `storefront.password`） | `$flash`（`error`: パスワードが違う・回数が多すぎる）。`route('storefront.password.unlock')` へ POST（`@csrf`、`password`）。**外枠（layout）を `@extends` しない 1 枚の画面**にする（メニュー・カート・フッターのリンクは準備中の店の中を見せる・押しても戻ってくるだけ）。`<head>` に `<meta name="robots" content="noindex, nofollow">` と `@vite([...$theme->stylesheets(), $storefrontScript])`。App は差し込まれない |
 
 - **金額の見せ方**: お客さんに見せる金額は、どの画面でも `¥5,400` の形（半角の「¥」と 3 桁ごとのカンマ。円でない通貨は `1,234 USD`）。「5,400 円」とは書かない。テーマは金額を自分で整えず（`number_format` や「¥」の手書きをしない）、コアが渡す `…Label`（`priceLabel()`・`lineTotalLabel`・`subtotalLabel()`・`totalLabel()`・`amountLabel` など）をそのまま出す。コアの側の形は `App\Core\Money\Money::format`（PHP）と `resources/storefront/money.js`（JavaScript）の 1 か所ずつで、メールと管理画面も同じ形（`PriceFormatTest` が監視する）
 - `ShopView`: `name`（店の名前）、`legal`（`list<{label, value}>`。店の設定の「特定商取引法に基づく表記」の並び順。value は改行を含む）、`privacyUrl`（プライバシーポリシーのページ `/privacy`。本文の無い店では null。ADR 0094）。見せ方（お知らせバナー・ヒーロー・安心の一行など）は持たない（セクションで宣言する）
-- `ListingCard`: `id`、`title`、`price`（最小通貨単位、税込み）、`currency`、`availability`（`in_stock` / `low_stock` / `sold_out`）、`remaining`（`low_stock` のときだけ残りの数）、`priceLabel()`（`¥1,500` の形。種類で価格が違えば一番安いものから `¥4,800〜`）、`priceVaries`（種類で価格が違うか。ADR 0036）、`photo`（1 枚目の写真の `ListingPhoto`。無ければ `null`）、`summary`（一覧に出す短い説明。1 行・200 字まで。無ければ `null`。ADR 0032）、`taxRateBp`（消費税の率。basis point、10% = 1000。商品の区分からコアが決める。ADR 0063）・`reducedTax()`（軽減税率 8% の対象か。「※ 軽減税率の対象」と添えるとき）
+- `ListingCard`: `id`、`title`、`price`（最小通貨単位、税込み）、`currency`、`availability`（`in_stock` / `low_stock` / `sold_out`）、`remaining`（`low_stock` のときだけ残りの数）、`priceLabel()`（`¥1,500` の形。種類で価格が違えば一番安いものから `¥4,800〜`）、`priceVaries`（種類で価格が違うか。ADR 0036）、`photo`（1 枚目の写真の `ListingPhoto`。無ければ `null`）、`summary`（一覧に出す短い説明。1 行・200 字まで。無ければ `null`。ADR 0032）、`taxRateBp`（消費税の率。basis point、10% = 1000。商品の区分からコアが決める。ADR 0063）・`reducedTax()`（軽減税率 8% の対象か。「※ 軽減税率の対象」と添えるとき）、`priceHidden`・`priceNotice`（値段を隠す相手か・その時の案内の文。下の「値段を隠す相手」）
 - `ListingPhoto`: `alt`（代わりの文字。登録が無ければ商品名）、`width`・`height`（大きい方の縦横。`<img>` に入れて読み込み中のずれを防ぐ）、`url('medium' | 'large')`、`srcset()`。写真は店頭のオリジンから配る（`/media/listings/…`）ので CSP の `img-src 'self'` のままでよい。`loading="lazy"` を付ける
 - `ProductListView`: `items`（`list<ListingCard>`、24 点ずつ）、`total`、`page`、`lastPage`、`query`（検索語か `null`）、`category`（`{name, slug}` か `null`）、`breadcrumbs`・`children`（`list<{name, url}>`）、`title()`、`sorts()`（`list<{value, label, url, current}>`）、`filters()`（絞り込み。下）、`url(ページ)`・`previousUrl()`・`nextUrl()`・`pages()`（番号、間は `null`）。URL は店頭が作るので、テーマは組み立てない。検索の欄は `GET` で `route('storefront.products')` へ `q` を送る
 - **一覧の絞り込みと「おすすめ順」**（App「並び順と絞り込み」を使う店だけ）: `filters()` は `list<{key, label, options}>`（まとまりは価格・タグ・在庫で、`options` は `list<{value, label, url, current}>`。先頭は「すべて」、同じものを選び直すと外れる URL）。出さない店・App を使っていない店では空の配列なので、テーマは `@if ($list->filters() !== [])` で囲んでリンクを並べるだけでよい（公式テーマ 4 つは並べ替えの下に 1 行ずつ）。`sorts()` は、お店が並びを決めた店では「おすすめ順」（`value` は `shop`）を含む。どちらも選択肢と URL は店頭が作るので、テーマは引数を組み立てない
 - 経路の名前に `storefront.products`（すべての商品）・`storefront.category`（`slug` を渡す）・`storefront.product`（`listingId`。`ListingCard::url()` でも得られる）を足した。画面を足したので、テーマは `products` を持つ（今のテーマはすべて持っている）
 - すべての画面に `$navPages`（メニューに載せる自由なページ。上の「自由なページ」）を渡す
 - すべての画面に `$account`（ヘッダの会員の入口。`AccountLink`。下の「会員の入口と会員の画面」）を渡す
-- すべての画面に `$cartCount`（ヘッダのカートの数）と `$flash`（`message`・`error`。カートの操作の結果）と `$storefrontScript`（店頭のコアの部品。layout で `@vite([$theme->stylesheet, $storefrontScript])`）を渡す。
+- すべての画面に `$cartCount`（ヘッダのカートの数）と `$flash`（`message`・`error`。カートの操作の結果）と `$storefrontScript`（店頭のコアの部品。layout で `@vite([...$theme->stylesheets(), $storefrontScript])`）を渡す。
 - **App の差し込み口（ADR 0034）**: すべての画面に `$apps`（`AppsView`）を渡す。テーマは中を組み立てず、コアの部品に渡すだけ。layout の `</body>` の前に `<x-storefront.apps :apps="$apps" />`（同意バナーと App の `<script src defer>`。バナーは店の設定で「出す」にした店だけ）、フッターの案内に `<x-storefront.app-links :apps="$apps" class="…" />`（「外部送信について」「Cookie の設定」のリンク。要るときだけ出る。「Cookie の設定」はバナーを出す店だけ。`class` などの属性は各リンクに付くので、テーマのフッターのリンクと同じ class を渡す）を 1 行ずつ置く（`ThemeTest` が監視する）。バナーとコアの画面（`/legal/external` 外部送信に関する公表・`/consent` Cookie の設定。テーマの layout の中にコアが描く）の見た目はコアの CSS（`resources/storefront/apps.css`、`$storefrontScript` と一緒に読まれる）が `--color-canvas`・`--color-ink`・`--color-ink-soft`・`--color-line`・`--color-band`・`--color-accent`・`--color-accent-hover`・`--color-on-accent` で付ける。テーマは `[data-sugar-consent]`・`.sugar-consent__*`・`.sugar-page__*` を CSS で上書きできる（コアの規則は `:where()` で強さ 0）
   - 隔離した複製環境（本番のバックアップを確認のために立てたもの。ADR 0082）では、コアが App のスクリプトを差し込まない（`$apps` のスクリプトの並びが空になる。コピーを開いた人のブラウザから本番の解析・広告の計測へ送らない）。テーマは何もしなくてよい
 - コアの部品（`resources/storefront/cart.js`。他社のテーマは JS を持てない。公式テーマとサーバーに入れたテーマは別のファイルで持てる。ADR 0047）が見る印: `form[data-cart-form]`（詳細の「カートに入れる」。ページを移らずに入れる。`data-cart-page` は横のカートが無いときの移り先）、`[data-stepper]`（中に `input[type=number]` と `[data-step="-1"]`・`[data-step="1"]` のボタン）、`[data-cart-count]`（数の印。0 なら `hidden` の class を付ける）、`[data-cart-link]`、`dialog[data-cart-drawer]`（横から出るカート。中に `[data-cart-drawer-lines]`・`template[data-cart-line-template]`（`[data-field=title|link|photo|quantity|total|notice]`）・`[data-cart-drawer-message]`・`[data-cart-drawer-subtotal]`・`[data-cart-drawer-close]`。空のときは `data-empty` が付く）、注文の入力の `[data-postal-group]`（中に `[data-postal-code]`・`[data-postal-prefecture]`（select）・`[data-postal-city]`・`[data-postal-line1]`・`[data-postal-status]`）と `[data-same-as-buyer]`・`[data-recipient-fields]`、カートのページの `[data-cart-page]`・`[data-cart-line=商品の ID]`・`form[data-cart-line-form]`・`[data-step-button]`・`[data-field=quantity|total|notice]`・`[data-cart-subtotal]`・`[data-cart-total-count]`・`[data-cart-page-message]`。印が無いところでは、フォームのまま動く
@@ -664,6 +778,36 @@ App（プラグイン）もセクションの種類を足せる（動画・地�
 - 詳細の `ProductView` に `maxQuantity`（在庫と 10 の小さい方）。カートに入れるのは `route('storefront.cart.add')` へ `listing_id` と `quantity` を POST（`@csrf`）
 - 在庫の数そのものは渡さない（`low_stock` の時の残りの数だけ）
 - **ショップへの送信はフォームの形だけ**: テーマの画面や公式テーマのスクリプトがショップへ送る本文は、`<form>` の POST か `fetch` の `FormData`（`application/x-www-form-urlencoded`・`multipart/form-data`）。Content-Type が JSON の本文は、ショップは読まずに 415 で断る（コアの `cart.js`・`toggles.js` もフォームの形で送り、応答だけを `Accept: application/json` で JSON にしてもらう）。本文はショップのホストでは 1 MB まで（受付の nginx）
+
+## 購入まわりの画面（ADR 0028 の 4。テーマ API 2 の付け足し）
+
+カート・注文の入力・最終確認・受け付け・ご注文の確認と状況・特定商取引法に基づく表記は、**コアが中立の画面を持つ**（`resources/views/storefront/` の `cart`・`checkout`・`checkout-confirm`・`checkout-complete`・`order-lookup`・`order`・`legal`）。テーマは持たなくてよく、見た目は下の CSS の変数で整える。公式テーマ 4 つはこの形で、画面を持たない（`ThemeSharedMarkupTest` が写しを置くと止める）。今のテーマが自分の画面を持っていれば、そのまま使われる（付け足しなので、テーマ API のバージョンは上げない）。
+
+### 上書きするとき
+
+- テーマに同じ名前の画面を置けば、コアの画面の代わりにそれで描く。渡すデータは上の表と同じ（コアの画面も同じものしか使わない）
+- 守ること: 送り先（`action`）とフォームの名前（`name`）、`@csrf`、コアの部品（クーポン・お届け日時・注文の項目・ポイント・ギフトカード・App の料金・年齢の確認・税率ごとの内訳・支払いの様子など。上と下の各節）、コアの JavaScript が読む印（`data-cart-*`・`data-step-button`・`data-field`・`data-unavailable`・`data-postal-*`・`data-same-as-buyer`・`data-recipient-fields`・`data-ship-to`。上の「テーマが持つ画面」の印の一覧）。注文の入力と確認には動き（`data-motion-*`・CSS の animation と transition）を付けない（個人情報を入れる・確かめる画面。[動き](motion.md)）
+- 住所の欄は自分で組まず、コアの部品を置く: `<x-storefront::address-fields :form="$form" prefix="buyer" />`（お届け先は `prefix="recipient"`）。メールアドレスの欄は `<x-storefront::input-field :field="\App\Storefront\View\AddressInputs::email($form)" />`。欄 1 つの部品 `<x-storefront::input-field>` は、名前・値・誤り・添え書き・`aria-invalid`・`aria-describedby` をそろえて描く
+- コアの画面を見本にしてよい（コピーして直す）。ただしコピーはコアの直しを受け取らないので、変えたいのが見た目だけなら上書きせず、下の変数と class で変える
+
+### 見た目の変数
+
+コアの CSS（`resources/storefront/purchase.css`。`$storefrontScript` と一緒に読まれる）は、テーマのトークン（`--color-canvas`・`band`・`photo`・`line`・`ink`・`ink-muted`・`ink-soft`・`accent`・`accent-hover`・`on-accent`・`sold`）と次の変数で描く。無ければ白黒の既定に倒れる。テーマの CSS の**層の外**の `:root` に書く（コアの規則は `:where()` で強さ 0）。
+
+| 変数 | 既定 | 意味 |
+|---|---|---|
+| `--sugar-purchase-frame` | `1` | 画面が自分の外側の余白（上 2.5rem・左右 1.25rem〔640px から 2rem〕・下 5.5rem）を持つか。外枠の `main` が幅と余白を持つテーマは `0`（角砂糖） |
+| `--sugar-heading-font`・`--sugar-heading-weight` | 本文の字・`600` | 画面の題の字と太さ（コアの共通のセクションの見出しと同じ変数） |
+| `--sugar-title-size` | `1.5rem` | 画面の題の大きさ（特商法の表記は 26px まで） |
+| `--sugar-title-tracking` | `normal` | 画面の題と、ご注文の状況の札の字間 |
+| `--sugar-radius` | `0.75rem` | 欄・数の増減・箱の角（数の増減は 2/3、特商法の空の箱は 4/3、状況の札は丸く。0 なら四角）。店の人が選んだ角（`<html data-sugar-radius>`）は、テーマがこの変数の値を変えて受ける（上の「見た目」） |
+| `--sugar-button-radius` | `0.75rem` | ボタンの角 |
+| `--sugar-field-border` | `--color-line` | 欄・数の増減・状況の札の線の色 |
+| `--sugar-button-weight`・`--sugar-button-tracking` | `500`・`normal` | ボタンの字の太さと字間 |
+
+- 幅は画面ごと: `.sugar-purchase--wide`（カート・注文の入力。1100px）・`--confirm`（最終確認。900px）・`--narrow`（受け付け。720px）・`--form`（ご注文の確認と状況。640px）・`--legal`（特商法の表記。48rem）。変えるときはテーマの CSS でこの class の `max-width` を上書きする（角砂糖は外枠の幅に任せ、ご注文の確認と状況だけ 36rem）
+- 公式テーマの受け方: 角砂糖は `--sugar-purchase-frame: 0` だけ（ほかは既定の値）。kinari・fashion・botanica は `--sugar-title-size: 28px`・`--sugar-title-tracking: 0.06em`・`--sugar-field-border: var(--color-line-strong)`・`--sugar-button-weight: 400`・`--sugar-button-tracking: 0.08em`（題は `--sugar-heading-font: var(--font-mincho)` で明朝）。写真の地の色のトークンの名前が違うテーマは `--color-photo: var(--color-photo-bg)` のように渡す
+- class の名前（`.sugar-purchase__*`・`.sugar-cart__*`・`.sugar-checkout__*`・`.sugar-confirm__*`・`.sugar-complete__*`・`.sugar-order__*`・`.sugar-legal__*`・`.sugar-field*`・`.sugar-address-fields*`）は、テーマの CSS で上書きしてよい
 
 ## 商品の説明（ADR 0032。テーマ API 2 の付け足し）
 
@@ -808,7 +952,7 @@ App（プラグイン）もセクションの種類を足せる（動画・地�
 <html lang="ja" data-motion="{{ $theme->motion }}" data-sugar-font="{{ $themeStyle->font ?? '' }}" data-sugar-radius="{{ $themeStyle->radius ?? '' }}">
 <head>
     …
-    @vite([$theme->stylesheet, $storefrontScript])
+    @vite([...$theme->stylesheets(), $storefrontScript])
     <x-storefront::theme-style />
 ```
 
@@ -934,6 +1078,60 @@ App（プラグイン）もセクションの種類を足せる（動画・地�
 }
 ```
 
+| 変数 | 何の | `subtle` | `rich` |
+|---|---|---|---|
+| `--motion-page-duration` | ページの移り変わり（下） | 200ms | 360ms |
+
+### ページの移り変わり
+
+同じショップの中で画面を移る時に、ブラウザの View Transitions（別の文書をまたぐ形）で画面を短く薄く入れ替える。テーマは外枠（`layout`）の `<head>` の、店の見た目の部品の後に 1 行置くだけ:
+
+```blade
+@vite([...$theme->stylesheets(), $storefrontScript])
+<x-storefront::theme-style />
+<x-storefront::page-transition />
+```
+
+- 部品は、ふつうの画面（トップ・商品の一覧と詳細・カート・自由なページ・App の公開のページ）でだけ、移り変わりを入れる CSS（`resources/storefront/page-transition.css`。`@view-transition { navigation: auto; }`）を `<link>` で読む。移り変わりは**前と次の画面の両方**がこれを読んだ時だけ起きる
+- **個人情報の画面では読まない**: 注文の入力・確認・受け付け・ご注文の確認と状況・マイページ・会員のログイン（画面の種類 `Purchase`・`Private`。個人情報の画面の印 `navigation-only` の経路も）。その画面へ入る時も出る時もふつうに移る（JS が無くても同じ。画面の種類を決めていない画面は読まない側に倒れる）。プレビューと、強さ `none` のテーマも読まない
+- 動きを減らす設定では何も起きない（CSS がすべて `prefers-reduced-motion: no-preference` の中）。View Transitions の無いブラウザは `@view-transition` を知らないので、ふつうに移る
+- 動きは画面全体の薄い入れ替わり（opacity だけ）。長さは `--motion-page-duration`
+- `rich` のテーマだけ、一覧の商品の札（`data-motion-card` のリンク）の写真から、商品の画面の 1 枚目の写真（写真のスライダーの先頭）へつながる。名前（`view-transition-name: sugar-product-photo`）は、商品の画面の写真には CSS が、押した札の写真には核の JS（`motion.js`）が移る直前（`pageswap`）に付ける。テーマは札に `data-motion-card` を付けておくだけ。**この名前をテーマの CSS で付けない**（同じ名前が 1 つの画面に 2 つあると、移り変わりごと止まる）
+
+### 写真のスライダー
+
+商品の写真を、スマホの幅では横に送るスライダーで見せるコアの部品。公式テーマの商品の詳細（`product`）は、写真の並びをこの 1 行にする:
+
+```blade
+<x-storefront::photo-slider :photos="$product->photos" :title="$product->card->title" sizes="(min-width: 1024px) 55vw, 100vw" wide="stack" data-test="product-photos" />
+```
+
+- `photos` は `list<ListingPhoto>`（並び順）、`title` は読み上げの区域の名前（「◯◯の写真」）、`sizes` は `img` の `sizes`。属性（`class`・`data-test` など）は外枠に付く。部品は class を持たない
+- **JS が無くても**、CSS の横のスクロール（scroll-snap。1 枚ずつ止まる）で全部の写真に届く。スクロールの枠はキーボードでも動かせる
+- **JS があれば**、コアの部品（`resources/storefront/photo-slider.js`。`$storefrontScript` と一緒に読まれる）が前後のボタン・今の位置（「2 / 5」と点）・左右のキー（と Home・End）を足す。読み上げは、2 枚以上なら外枠が「カルーセル」の区域、写真ごとに「5 枚中 2 枚目」、ボタンに名前（「前の写真」「次の写真」「3 枚目の写真」）、送り終えたら今の位置を `role="status"` で知らせる。**自動では送らない**。動きを減らす設定と強さ `none` では、なめらかなスクロールにしない
+- パソコンの幅（1024px 以上）の見せ方はテーマが `wide` で選ぶ: `stack`（既定。今までどおり縦に並べ、ボタンと点を隠す）か `slide`（パソコンでもスライダー）。外枠に `data-photo-slider-wide` で出る。スマホの幅はどちらもスライダー。公式テーマ 4 つは `stack`（パソコンの見た目は今までどおり）
+- 写真が 1 枚なら今までと同じ 1 枚の見え方（ボタン・点・区域を出さない）、無ければ「写真なし」の枠
+- 1 枚目の写真に `data-variant-photo` が付く。種類を選んで写真が替わると、`variants.js` がその写真（1 枚目）へ送る。テーマは何もしなくてよい
+- 見た目はコアの CSS（`resources/storefront/photo-slider.css`。`:where()` で強さ 0）が次の変数で決める。テーマは層の外の `:root` に書く
+
+  | 変数 | 何の | 無いとき |
+  |---|---|---|
+  | `--color-photo` | 写真と「写真なし」の地の色（購入まわりの画面と同じ名前。テーマの名前が違えば `--color-photo: var(--color-photo-bg)` のように渡す） | `#f4f4f5` |
+  | `--sugar-photo-radius` | 写真の角（角砂糖は `var(--radius-2xl, 1rem)`） | `--sugar-radius`、それも無ければ 0 |
+  | `--sugar-photo-gap` | 写真の間（縦に並べた時と、横に送る時） | 1rem |
+
+  ボタンと点は `--color-canvas`・`--color-ink`・`--color-line`・`--color-ink-soft` を使う。もっと変えたいときは印（`[data-photo-slider-prev]`・`[data-photo-slider-next]`・`[data-photo-slider-dot]`・`[data-photo-slider-count]`）からテーマの CSS で上書きする
+
+  | もの | 要素 | 印 |
+  |---|---|---|
+  | 外枠 | `div`（2 枚以上は `role="region"` と `aria-roledescription="カルーセル"`） | `data-photo-slider`・`data-photo-slider-wide`。JS が動くと `data-photo-slider-ready` |
+  | スクロールの枠 | `div`（横に送れる時だけ `tabindex="0"`） | `data-photo-slider-track` |
+  | 写真 1 枚 | `div` の中に `img` | `data-photo-slider-slide` |
+  | 前後のボタン | `button`（JS が動くまで `hidden`。端では `aria-disabled="true"`） | `data-photo-slider-prev`・`data-photo-slider-next` |
+  | 点と今の位置 | `div` の中に点の `button`（今の写真は `aria-current="true"`）と `span`（「2 / 5」） | `data-photo-slider-nav`・`data-photo-slider-dots`・`data-photo-slider-dot`・`data-photo-slider-count` |
+  | 読み上げの位置 | `span role="status"`（見た目には出ない） | `data-photo-slider-status` |
+  | 写真なし | `div` | `data-photo-slider-none` |
+
 ### 動きを減らす設定
 
 端末の「視差効果を減らす」（`prefers-reduced-motion: reduce`）では、コアは何も動かさない。CSS の規則はすべて `no-preference` の中にあり、`reduce` では印の付いた所の `animation`・`transition` を止め、浮かぶ要素を見えたままにする。JS は強さを `none` として扱い、値はすぐ最後の形にする（横のカートも滑らせない）。テーマが自分で `transition` を足すときも、`@media (prefers-reduced-motion: no-preference)` の中（Tailwind なら `motion-safe:`）に書く。
@@ -1043,7 +1241,7 @@ App（プラグイン）もセクションの種類を足せる（動画・地�
 お客さんはメールに届く 6 桁のコードでログインし（会員の登録の画面は別に無い）、マイページで注文の履歴を見る。ログインとマイページの画面はコアが描く。テーマはヘッダに入口を 1 つ置くだけ。
 
 - すべての画面に `$account`（`App\Storefront\View\AccountLink`）を渡す。`url`（ショップの中のパス）・`label`（文字）・`member`（今の店の会員としてログインしているか）・`current`（今、ログイン・コード・マイページのどれかを見ているか）。ログイン中は `/account` と「マイページ」、そうでなければ `/account/login` と「ログイン」。会員かどうかはコアが今の店で引いた会員か（`Member::belongsHere()`）で確認する。**メールや名前など、誰かが分かる値は渡さない**。商品のプレビューと下書きのプレビューでは、いつも「ログイン」（会員を引かない）
-- テーマは layout のヘッダの、カートの入口の近くに置く。URL と文字は組み立てず `$account->url`・`$account->label` を出す。`data-test="account-link"` を付け、`current` のときは `aria-current="page"`。絵柄だけのテーマは `aria-label="{{ $account->label }}"`、文字のテーマは文字を出す（狭い画面で絵柄だけにするなら、文字は `sr-only` で読み上げに残す）。スマホの幅でも隠さない
+- テーマは layout のヘッダの、カートの入口の近くに置く。URL と文字は組み立てず `$account->url`・`$account->label` を出す。`data-test="account-link"` を付け、`current` のときは `aria-current="page"`。絵柄だけのテーマは `aria-label="{{ $account->label }}"`、文字のテーマは文字を出す（狭い画面で絵柄だけにするなら、文字は `sr-only` で読み上げに残す）。スマホの幅でも隠さない（公式テーマでは、店の人がヘッダーの欄で「出さない」を選んだときだけ置かない。上の「ヘッダー（外枠のセクション）」）
 
 ```blade
 <a href="{{ $account->url }}" aria-label="{{ $account->label }}" @if ($account->current) aria-current="page" @endif data-test="account-link">
@@ -1067,7 +1265,7 @@ App（プラグイン）もセクションの種類を足せる（動画・地�
 | `.sugar-account__email` | メールアドレス（長くても折り返す） |
 | `.sugar-account__section`・`__section-head`・`__links` | マイページなどの節のカード、その見出しの行、会員の情報の丸いカードのリンク |
 | `.sugar-account__list`・`.sugar-account__order`・`__order-head`・`__status`・`__lines`・`__total` | 注文・届け先・パスキーの並び（1 件の箱・日付と番号と状態の行・品の並び・合計）。状態は丸いカード |
-| `.sugar-account__field`・`.sugar-account__field-error`・`.sugar-account__actions` | 届け先の入力欄（1 項目の箱・項目の誤り）と、「直す・いつもにする・消す」の並び |
+| `.sugar-account__field`・`.sugar-account__field-error`・`.sugar-account__actions` | App の画面の入力欄（1 項目の箱・項目の誤り）と、「直す・いつもにする・消す」の並び。届け先の入力欄はコアの部品 `<x-storefront::address-fields>`（`.sugar-field`・`.sugar-address-fields`。注文の入力と同じ部品。`.sugar-account` の中では、この表の欄と同じ形〔縦に 1 列・角 0.75rem・文字 16px〕に描く。下の「購入まわりの画面」） |
 | `.sugar-account__back`・`.sugar-account__logout` | 上の「← 戻る」のリンクと、ログアウト・退会の文字のリンク |
 | `.sugar-saved-addresses`・`__title`・`__list`・`__item`・`__manage` | 注文の入力の「登録した届け先から選ぶ」（下）。選んでいる届け先は `aria-current="true"` |
 
@@ -1125,7 +1323,7 @@ App（プラグイン）もセクションの種類を足せる（動画・地�
 - `GiftShare`（`App\Core\Plugin\Gift\GiftShare`）: `status`（`preparing`・`waiting`・`claimed`・`shipped`・`cancelling`・`stopped`・`cancelled`・`expired`）・`statusLabel`・`url`（受け取りのリンク。受け取り待ちで、買う人だけが見る画面の時だけ）・`manageUrl`・`expiresOn`（「2026年11月18日」）、`waiting()`・`lineUrl()`
 - 部品の見た目は `.sugar-gift`・`__title`・`__toggle`・`__note`・`__fields`・`__field`・`__label`・`__input`・`__textarea`・`__hint`・`__error`、`.sugar-gift-summary`・`__lead`・`__list`・`__message`、`.sugar-gift-share`・`__title`・`__status`・`__label`・`__row`・`__link`・`__copy`・`__line`・`__manage`・`__note`（色はテーマのトークン。`resources/storefront/apps.css`）
 - 受け取る人の画面（`/p/gift/{リンクの token}`）と、買う人の画面（`/p/gift/orders/{注文}`・マイページの `/p/gift/account`）は App の画面で、テーマの外枠（`layout`）の中にコアの会員の画面と同じ箱（`.sugar-page`・`.sugar-account`）で描く。受け取る人の画面には、差出人・メッセージ・商品の名前と写真と数・発送（運送会社とお問い合わせ番号）だけを渡す（値段・買う人の名前と連絡先は渡さない）
-- お届け先の入力はコアの部品 `<x-storefront::address-fields>`（会員の届け先と同じ）。郵便番号を入れると住所が入る（`data-postal-*` の印を部品が付ける）。郵便番号と都道府県が合わない入力は、サーバーが郵便番号の欄の誤り（`…postal`）として断る（ADR 0064 の作って決めたこと。部品が欄の下に出す）
+- お届け先の入力はコアの部品 `<x-storefront::address-fields>`（会員の届け先・注文の入力と同じ 1 つ）。郵便番号を入れると住所が入る（`data-postal-*` の印を部品が付ける）。郵便番号と都道府県が合わない入力は、サーバーが郵便番号の欄の誤り（`…postal`）として断る（ADR 0064 の作って決めたこと。部品が欄の下に出す）
 
 ## お届け日時（ADR 0059。テーマ API 2 の付け足し）
 
@@ -1164,7 +1362,7 @@ App（プラグイン）もセクションの種類を足せる（動画・地�
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <x-storefront::seo :seo="$seo">@yield('title', $shop->name)</x-storefront::seo>
     @yield('head')
-    @vite([$theme->stylesheet, $storefrontScript])
+    @vite([...$theme->stylesheets(), $storefrontScript])
 </head>
 ```
 
@@ -1306,6 +1504,21 @@ App「予約販売」を使う店で、発売日の前の商品は在庫によ�
 - まとめて送る一言は `CartView::shippingNote()` に入る（カート・注文の入力・最終確認がもう出している所）: 予約の品だけなら「予約商品は発売日（11月20日ごろ）にお送りします。」、ふつうの品や発売日の違う予約の品と一緒なら「予約商品の発売日（12月1日ごろ）にまとめてお送りします。」
 - ご注文の状況（order）: `OrderView::$preorder`（「11月20日ごろ発送（予約商品）」。発送の前の予約の注文だけ）と `$preorderOrderedOn`（発売日が変わった時の注文の時の日）。コアの部品に渡す: `<x-storefront::delivery-summary :label="$order->deliveryWish" :preorder="$order->preorder" :ordered-on="$order->preorderOrderedOn" />`（「発送の予定」の行。4 つの公式テーマは渡してある）。注文のメールとマイページはコアが描く
 - `CartView::preorderShipDate()`: まとめて送る日（いちばん遅い発売日。`Y-m-d`。予約の品が無ければ null）。この日がある注文は、コアの部品 `<x-storefront::delivery-fields>` も `<x-storefront::delivery-summary>` も何も描かない（お届け日時の指定は受けない）
+
+## 値段を隠す相手（ADR 0114。テーマ API 2 の付け足し）
+
+App「会員グループ」の「卸の店」を使う店は、グループの会員でない人（ログインしていない人も）に、商品は一覧と商品の画面に今までどおり出し、**値段を隠して売らない**。コアがすることと、テーマが置くもの:
+
+- コアは札（`ListingCard`）と種類（`ProductVariant`）の `price` を **0** にし、`priceHidden` を true、`priceNotice` に店の案内の文（40 文字まで。既定は「会員さま限定の価格です」）を入れる。`priceLabel()` は案内の文を返す。札と種類の額をテーマが直に読んでも本当の額は出ない。商品の画面の `$product->addons`（オプション）は空で渡す
+- 商品の画面の `$product->maxQuantity` は 0、`$purchaseOptions`・`$productDiscounts` は空、`$productPoints` は null。カートに入れる経路・カートの行・注文の確定はコアが断る（行の注意は案内の文）
+- 一覧の `sorts()` に値段の順を出さず、`filters()` に値段の帯を出さない。構造化データに値段（`offers`）を入れない。テーマは何もしなくてよい
+
+| 画面 | 置くもの | 中身 |
+|---|---|---|
+| 商品（product） | 「カートに入れる」のフォームの分かれ目を `@if ($product->card->priceHidden) <x-storefront::price-gate :product="$product" /> @elseif ($product->maxQuantity > 0) …` に（「売り切れ」の前） | 案内の文と、ゲストには「ログイン」、ログインした会員には「マイページ」（お取引のお申し込みの入口がある）のリンク。値段を隠していない時は何も出さない。見た目は `.sugar-price-gate`（テーマの色の変数で。同じ class で上書きできる） |
+| 商品（product）・札（partials/product-card） | 値段の後の「税込」を `@unless ($card->priceHidden) … @endunless` で包む | 案内の文の後に「税込」を添えない |
+
+- 置かないテーマでも値段は出ない（`priceLabel()` が案内の文を返す）。その代わり、商品の画面が「売り切れ」のボタンになる。公式の 4 つのテーマは置いてある
 
 ## 年齢の確認（ADR 0077。テーマ API 2 の付け足し）
 

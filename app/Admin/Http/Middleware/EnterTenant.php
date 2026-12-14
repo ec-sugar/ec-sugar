@@ -7,6 +7,7 @@ namespace App\Admin\Http\Middleware;
 use App\Admin\Models\Operator;
 use App\Admin\Services\AuditLog;
 use App\Admin\Services\OperatorAccess;
+use App\Admin\Services\OperatorShopEntries;
 use App\Models\Tenant;
 use Closure;
 use Illuminate\Http\Request;
@@ -39,6 +40,7 @@ final class EnterTenant
     public function __construct(
         private readonly AuditLog $audit,
         private readonly OperatorAccess $access,
+        private readonly OperatorShopEntries $entries,
     ) {}
 
     /**
@@ -96,6 +98,9 @@ final class EnterTenant
             ], tenantId: $tenant->getTenantKey(), ip: $request->ip());
             abort($level === null ? 404 : 403, $level === null ? '' : 'この店でのこの操作の権限がありません。');
         }
+
+        // 店の人のいる店に運営が入ったら、記録して店のオーナーに知らせる（1 日 1 回。ADR 0116 の 4）
+        $this->entries->note($operator, (string) $tenant->getTenantKey(), (string) $tenant->getAttribute('name'), $request->ip());
 
         $request->attributes->set(self::LEVEL, $level);
         $request->attributes->set(self::ACTOR, $operator->actor());

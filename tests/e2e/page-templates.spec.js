@@ -35,7 +35,8 @@ test('雛形を選んで自由なページを作ると、区画が並んでプ�
     // 中身を作る: 雛形の並びが下書きに入っている
     await page.locator('[data-test="page-row"][data-page-slug="how-to"]').getByTestId('edit-page-content').click();
     await expect(page.getByRole('heading', { name: 'ご注文の流れの編集' })).toBeVisible();
-    const rows = page.getByTestId('section-row');
+    // 本文の一覧（「全部の画面」の枠のセクションは数えない）
+    const rows = page.getByTestId('section-list').getByTestId('section-row');
     await expect(rows).toHaveCount(5);
     expect(await types(rows)).toEqual(['basic_text', 'basic_steps', 'basic_features', 'basic_faq', 'basic_cta']);
     const preview = page.frameLocator('[data-test="page-preview"]');
@@ -78,12 +79,12 @@ test('雛形から作り直すと、確かめてから下書きだけを置き�
     await page.getByTestId('rebuild-menu').getByRole('button', { name: 'やめる' }).click();
     expect(await types(rows)).toEqual(before);
 
-    // 置き換える: お知らせの帯とフッターは残り、間に雛形の並び
+    // 置き換える: お知らせの帯・ヘッダー・フッター（外枠が読むセクション）は残り、間に雛形の並び
     await page.getByTestId('apply-template').click();
     await page.getByTestId('confirm-apply-template').click();
     await expect(page.getByRole('status').filter({ hasText: '雛形の並びに作り直しました' })).toBeVisible();
-    await expect(rows).toHaveCount(8);
-    expect(await types(rows)).toEqual(['announcement', 'hero', 'basic_story', 'basic_numbers', 'basic_story', 'basic_gallery', 'basic_cta', 'footer']);
+    await expect(rows).toHaveCount(9);
+    expect(await types(rows)).toEqual(['announcement', 'header', 'hero', 'basic_story', 'basic_numbers', 'basic_story', 'basic_gallery', 'basic_cta', 'footer']);
     await expect(page.getByTestId('draft-state')).toContainText('下書き');
     const preview = page.frameLocator('[data-test="page-preview"]');
     await expect(preview.locator('.sugar-numbers')).toContainText('数字で見るお店');

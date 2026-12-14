@@ -1,8 +1,8 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
+import { isOperatorOwner } from '../access.js';
 import { visibleOperatorItems } from '../navigation.js';
-import { session } from '../session.js';
 import { onlyTenant, tenantDirectory, tenantName } from '../tenants.js';
 import AppIcon from './ui/AppIcon.vue';
 import AppReveal from './ui/AppReveal.vue';
@@ -34,7 +34,7 @@ const shops = computed(() => {
 
     return ordered.slice(0, SHOP_LIMIT).map((id) => ({ id, name: tenantName(id), current: id === props.tenant }));
 });
-const operatorItems = computed(() => visibleOperatorItems(session.operator?.role === 'owner', single.value));
+const operatorItems = computed(() => visibleOperatorItems(isOperatorOwner(), single.value));
 
 function toggle() {
     open.value = !open.value;

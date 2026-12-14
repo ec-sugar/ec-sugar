@@ -1,0 +1,4 @@
+{
+    "theme_api": 2,
+    "parent": { "theme": "parent", "version": "^2.0" }
+}

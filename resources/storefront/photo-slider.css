@@ -1,0 +1,193 @@
+/*
+ * 商品の写真のスライダーの見た目（核の部品 <x-storefront::photo-slider>。ADR 0028 の 4）。
+ *
+ * - JavaScript が無くても横のスクロール（scroll-snap＝1 枚ずつ止まる）で全部の写真に届く。前後のボタンと点は JS が hidden を外した時だけ出る
+ * - パソコンの幅（1024px 以上）では、外枠の data-photo-slider-wide="stack"（既定）なら今までどおり縦に並べ、"slide" ならスライダーのまま
+ * - 色と角はテーマの変数で受ける: --color-photo（写真の地の色）・--sugar-photo-radius（写真の角。無ければ --sugar-radius）・
+ *   --sugar-photo-gap（写真の間）。ボタンと点は --color-canvas・--color-ink・--color-line を使い、無ければ白黒に倒す
+ * - テーマの CSS が後から上書きできるよう、見た目の規則は :where() で強さを 0 にしておく（purchase.css と同じ）
+ * - 動くのはスクロールだけ。なめらかなスクロールは「動きを減らす」を選んでいない時（no-preference）で、強さ none でない時だけ
+ */
+
+/* hidden（JS が付け外しする）は、見た目の規則に関係なく必ず隠す */
+[data-photo-slider] [hidden] {
+    display: none !important;
+}
+
+:where([data-photo-slider]) {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+:where([data-photo-slider-frame]) {
+    position: relative;
+}
+
+/* 横に並べてスクロールする枠。写真の高さが違っても伸ばさない（上にそろえる） */
+:where([data-photo-slider-track]) {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: var(--sugar-photo-gap, 1rem);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+}
+
+:where([data-photo-slider-track]:focus-visible) {
+    outline: 2px solid var(--color-ink, #18181b);
+    outline-offset: 2px;
+}
+
+:where([data-photo-slider-slide]) {
+    flex: 0 0 100%;
+    min-width: 0;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+}
+
+:where([data-photo-slider] img) {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--sugar-photo-radius, var(--sugar-radius, 0));
+    background: var(--color-photo, #f4f4f5);
+}
+
+/* JS が動いて前後のボタンが出たら、スクロールの帯は隠す（指でもボタンでも送れる） */
+:where([data-photo-slider][data-photo-slider-ready] [data-photo-slider-track]) {
+    scrollbar-width: none;
+}
+
+:where([data-photo-slider][data-photo-slider-ready] [data-photo-slider-track])::-webkit-scrollbar {
+    display: none;
+}
+
+/* 写真が無い時の枠（今までのテーマの「写真なし」と同じ形） */
+:where([data-photo-slider-none]) {
+    display: flex;
+    aspect-ratio: 4 / 5;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--sugar-photo-radius, var(--sugar-radius, 0));
+    background: var(--color-photo, #f4f4f5);
+    color: var(--color-ink-soft, #71717a);
+    font-size: 13px;
+}
+
+/* 前後のボタン（写真の左右の端、上下の真ん中）。押せる大きさは 44px */
+:where([data-photo-slider-prev], [data-photo-slider-next]) {
+    position: absolute;
+    top: 50%;
+    display: flex;
+    width: 2.75rem;
+    height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid var(--color-line, #e4e4e7);
+    border-radius: 999px;
+    background: var(--color-canvas, #fff);
+    color: var(--color-ink, #18181b);
+    cursor: pointer;
+    transform: translateY(-50%);
+}
+
+:where([data-photo-slider-prev]) {
+    left: 0.5rem;
+}
+
+:where([data-photo-slider-next]) {
+    right: 0.5rem;
+}
+
+:where([data-photo-slider-prev][aria-disabled="true"], [data-photo-slider-next][aria-disabled="true"]) {
+    opacity: 0.35;
+    cursor: default;
+}
+
+:where([data-photo-slider-prev]:focus-visible, [data-photo-slider-next]:focus-visible, [data-photo-slider-dot]:focus-visible) {
+    outline: 2px solid var(--color-ink, #18181b);
+    outline-offset: 2px;
+}
+
+/* 点と今の位置（「2 / 5」） */
+:where([data-photo-slider-nav]) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+}
+
+:where([data-photo-slider-dots]) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+
+/* 点そのものは小さく、押せる所は 24px */
+:where([data-photo-slider-dot]) {
+    position: relative;
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+:where([data-photo-slider-dot])::before {
+    position: absolute;
+    inset: 0;
+    width: 0.4375rem;
+    height: 0.4375rem;
+    margin: auto;
+    border-radius: 999px;
+    background: var(--color-line, #d4d4d8);
+    content: "";
+}
+
+:where([data-photo-slider-dot][aria-current="true"])::before {
+    background: var(--color-ink, #18181b);
+}
+
+:where([data-photo-slider-count]) {
+    color: var(--color-ink-soft, #71717a);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 読み上げだけの今の位置（見た目には出さない） */
+:where([data-photo-slider-status]) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* パソコンの幅で縦に並べる（既定）: 今までの商品の画面と同じ、写真を縦に積む形。ボタンと点は JS が隠す（横に送れないので） */
+@media (min-width: 1024px) {
+    :where([data-photo-slider-wide="stack"] [data-photo-slider-track]) {
+        flex-direction: column;
+        overflow: visible;
+        scroll-snap-type: none;
+    }
+
+    :where([data-photo-slider-wide="stack"] [data-photo-slider-slide]) {
+        flex-basis: auto;
+        width: 100%;
+    }
+}
+
+/* なめらかなスクロール（前後のボタン・点・キーで送った時）。動きを減らす設定と強さ none では、すぐ移る */
+@media (prefers-reduced-motion: no-preference) {
+    :where(:root:not([data-motion="none"]) [data-photo-slider-track]) {
+        scroll-behavior: smooth;
+    }
+}

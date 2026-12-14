@@ -69,7 +69,7 @@ final class ReminderItems
         foreach (array_keys($ordered) as $variantId) {
             $item = $buyable[$variantId] ?? null;
 
-            if ($item === null || $item['available'] < 1 || $benefits->hides($item['listingId'], is_string($account) ? $account : null)) {
+            if ($item === null || $item['available'] < 1 || $benefits->withholds($item['listingId'], is_string($account) ? $account : null)) {
                 continue;
             }
 

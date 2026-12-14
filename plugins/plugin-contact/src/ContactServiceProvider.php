@@ -6,6 +6,7 @@ namespace EcSugar\PluginContact;
 
 use App\Core\Plugin\PluginDefinition;
 use App\Core\Plugin\PluginRegistry;
+use App\Core\Plugin\ShopLink;
 use EcSugar\PluginContact\Console\PruneContactCommand;
 use EcSugar\PluginContact\Http\ContactController;
 use Illuminate\Console\Scheduling\Schedule;
@@ -56,6 +57,8 @@ final class ContactServiceProvider extends ServiceProvider
                 });
             },
             adminPage: new ContactAdminPage,
+            // 管理画面のリンクの欄の候補。フォームのそのままの形だけ（商品・注文を付けた形は入口にしない）
+            shopLinks: [new ShopLink('contact', 'お問い合わせ', '/p/contact')],
             orderLinks: new ContactOrderLink,
         ));
     }

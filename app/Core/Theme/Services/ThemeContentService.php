@@ -8,6 +8,7 @@ use App\Core\Catalog\Models\Category;
 use App\Core\Event\EventStore;
 use App\Core\Media\Models\ShopMedia;
 use App\Core\Section\CoreSections;
+use App\Core\Section\PageLayout;
 use App\Core\Section\PageSpec;
 use App\Core\Section\SectionSchema;
 use App\Core\Section\SectionValues;
@@ -121,16 +122,20 @@ final class ThemeContentService
      * ID の無い区画は新しく足した区画として ID を付ける。$versionId が null なら最初のバージョン（標準）を作る
      *
      * @param  mixed  $sections  画面から受け取った区画の並び
+     * @param  PageLayout|null  $layout  外枠の区画の判定（$layoutSections を受けるときに渡す）
+     * @param  mixed  $layoutSections  トップの外枠の区画（お知らせの帯・フッターなど）の直した値。トップ以外のページの保存といっしょに、
+     *                                 同じ改訂でトップの並びの該当の区画だけを差し替える。null なら触らない
      *
      * @throws ValidationException 宣言と違う・置けない区画・上限を越えた・無い写真・無いカテゴリを指している・大きすぎる
      * @throws StaleThemeVersionException 読んだあとに変わっていた
      */
-    public function savePage(string $theme, SectionSchema $schema, string $page, ?string $versionId, int $revision, mixed $sections, ?string $actor = null): ThemeVersion
+    public function savePage(string $theme, SectionSchema $schema, string $page, ?string $versionId, int $revision, mixed $sections, ?string $actor = null, ?PageLayout $layout = null, mixed $layoutSections = null): ThemeVersion
     {
         $spec = self::pageSpec($schema, $page);
         $placed = SectionValues::validatePage($schema, $spec, $sections);
+        $frame = $layout === null || $layoutSections === null || $page === 'home' ? null : [$layout, $layout->validate($schema, self::pageSpec($schema, 'home'), $layoutSections)];
 
-        return $this->write($theme, $schema, $spec, $versionId, $revision, $actor, static fn (): array => $placed);
+        return $this->write($theme, $schema, $spec, $versionId, $revision, $actor, static fn (): array => $placed, $frame);
     }
 
     /**
@@ -462,10 +467,11 @@ final class ThemeContentService
      * ページの並びを下書きに書く。$build はバージョンの行を押さえた後に、書く並びを返す（今の並びを見て写すため）
      *
      * @param  callable(ThemeVersion): list<Placed>  $build
+     * @param  array{PageLayout, list<Placed>}|null  $frame  いっしょに書くトップの外枠の区画（判定と、確かめた値）
      */
-    private function write(string $theme, SectionSchema $schema, PageSpec $page, ?string $versionId, int $revision, ?string $actor, callable $build): ThemeVersion
+    private function write(string $theme, SectionSchema $schema, PageSpec $page, ?string $versionId, int $revision, ?string $actor, callable $build, ?array $frame = null): ThemeVersion
     {
-        return DB::transaction(function () use ($theme, $schema, $page, $versionId, $revision, $actor, $build): ThemeVersion {
+        return DB::transaction(function () use ($theme, $schema, $page, $versionId, $revision, $actor, $build, $frame): ThemeVersion {
             $this->events->lock();
             $version = $this->lockVersion($theme, $versionId, $revision, $actor);
             $placed = $build($version);
@@ -475,6 +481,19 @@ final class ThemeContentService
             $document = $version->draft;
             $pages = is_array($document['pages'] ?? null) ? $document['pages'] : [];
             $pages[$page->name] = $kept;
+
+            // トップの外枠の区画だけを差し替える（ほかの区画は動かさない）。変わらなければトップは書かない（まだ保存していないトップを保存した形にしない）
+            $layout = null;
+            if ($frame !== null) {
+                $home = self::pageSpec($schema, 'home');
+                $current = self::pageOf($version->draft, $schema, $home);
+                $merged = $frame[0]->merge($schema, $current, $frame[1]);
+
+                if ($merged !== $current) {
+                    $pages['home'] = self::keepAppSections($merged, self::storedPage($version->draft, 'home'), $home);
+                    $layout = $frame[1];
+                }
+            }
             $document['pages'] = $pages;
 
             // DB と同じく UTF-8 のバイトで数える（日本語を \uXXXX で数えると上限の半分で断ってしまう）。ほかのページも含めたバージョンの全体で
@@ -482,31 +501,8 @@ final class ThemeContentService
                 throw ValidationException::withMessages(['sections' => '内容が多すぎます。文を短くするか、セクションを減らしてください。']);
             }
 
-            // 写真は消されないよう押さえてから指す（消す側も EventStore::lock() を先に取るので順番になる）。
-            // HTML の欄の中の写真（<img src="/media/shop/{ID}/…">）も同じロックの中で確かめる。無い写真（ほかの店の ID・消した写真）は
-            // 黙って外さずに、その欄の道筋で断る（外すと、保存した後にショップで写真が消えたことに気づけない）
-            $imageIds = SectionValues::pageImageIds($schema, $placed);
-            $htmlImages = SectionValues::pageHtmlImageIds($schema, $placed);
-            $wanted = array_values(array_unique([...$imageIds, ...array_merge([], ...array_column($htmlImages, 'ids'))]));
-            $found = $wanted === [] ? [] : ShopMedia::query()->whereIn('id', $wanted)->lockForUpdate()->pluck('id')->all();
-            $errors = array_diff($imageIds, $found) === [] ? [] : ['sections' => '選んだ写真の中に、「写真」の一覧に無いものがあります。写真を選び直してください。'];
-            foreach ($htmlImages as $path => $html) {
-                if (array_diff($html['ids'], $found) !== []) {
-                    $errors[$path] = "「{$html['label']}」の中の写真に、「写真」の一覧に無いものがあります。写真を選び直すか、その写真（<img>）を削除してください。";
-                }
-            }
-
-            // カテゴリも同じ。無いカテゴリ（消した後の古い画面から送った ID・ほかの店の ID）は、黙ってしまわずにその欄の道筋で断る
-            // （しまうと、ショップでは黙って抜ける）。消す側（CategoryService::delete）も EventStore::lock() を先に取って区画の値を数えるので、
-            // 確かめた後に消されることはない
-            $categories = SectionValues::pageCategoryIds($schema, $placed);
-            $wantedCategories = array_values(array_unique(array_merge([], ...array_column($categories, 'ids'))));
-            $foundCategories = $wantedCategories === [] ? [] : Category::query()->whereIn('id', $wantedCategories)->pluck('id')->all();
-            foreach ($categories as $path => $field) {
-                if (array_diff($field['ids'], $foundCategories) !== []) {
-                    $errors[$path] = "「{$field['label']}」で選んだカテゴリの中に、ショップに無いものがあります（削除したカテゴリかもしれません）。カテゴリを選び直してください。";
-                }
-            }
+            // 外枠の区画の写真とカテゴリも同じに確かめる（道筋は layout.0.values… の形）
+            $errors = [...$this->missingReferences($schema, $placed), ...($layout === null ? [] : $this->missingReferences($schema, $layout, layout: true))];
             if ($errors !== []) {
                 throw ValidationException::withMessages($errors);
             }
@@ -514,12 +510,50 @@ final class ThemeContentService
             $version->draft = $document;
             $version->revision++;
             $version->save();
+            // 外枠の区画をいっしょに書いたら、その種類の並びも（文言は入れない）
             $this->events->append('theme.draft_saved', 'theme_version', $version->id, [
                 'theme' => $theme, 'revision' => $version->revision, 'page' => $page->name, 'sections' => array_column($placed, 'type'),
-            ], $actor);
+            ] + ($layout === null ? [] : ['layout' => array_column($layout, 'type')]), $actor);
 
             return $version;
         });
+    }
+
+    /**
+     * 区画の並びが指す写真とカテゴリのうち、この店に無いもの（欄の道筋 => 断る理由。$layout なら道筋の頭を layout に）。
+     * 写真は消されないよう押さえてから指す（消す側も EventStore::lock() を先に取るので順番になる）。
+     * HTML の欄の中の写真（<img src="/media/shop/{ID}/…">）も同じロックの中で確かめる。無い写真（ほかの店の ID・消した写真）は
+     * 黙って外さずに、その欄の道筋で断る（外すと、保存した後にショップで写真が消えたことに気づけない）。
+     * カテゴリも同じ。無いカテゴリ（消した後の古い画面から送った ID・ほかの店の ID）は、黙ってしまわずにその欄の道筋で断る
+     * （しまうと、ショップでは黙って抜ける）。消す側（CategoryService::delete）も EventStore::lock() を先に取って区画の値を数えるので、
+     * 確かめた後に消されることはない
+     *
+     * @param  list<Placed>  $placed
+     * @return array<string, string>
+     */
+    private function missingReferences(SectionSchema $schema, array $placed, bool $layout = false): array
+    {
+        $imageIds = SectionValues::pageImageIds($schema, $placed);
+        $htmlImages = SectionValues::pageHtmlImageIds($schema, $placed);
+        $wanted = array_values(array_unique([...$imageIds, ...array_merge([], ...array_column($htmlImages, 'ids'))]));
+        $found = $wanted === [] ? [] : ShopMedia::query()->whereIn('id', $wanted)->lockForUpdate()->pluck('id')->all();
+        $errors = array_diff($imageIds, $found) === [] ? [] : ['sections' => '選んだ写真の中に、「写真」の一覧に無いものがあります。写真を選び直してください。'];
+        foreach ($htmlImages as $path => $html) {
+            if (array_diff($html['ids'], $found) !== []) {
+                $errors[$path] = "「{$html['label']}」の中の写真に、「写真」の一覧に無いものがあります。写真を選び直すか、その写真（<img>）を削除してください。";
+            }
+        }
+
+        $categories = SectionValues::pageCategoryIds($schema, $placed);
+        $wantedCategories = array_values(array_unique(array_merge([], ...array_column($categories, 'ids'))));
+        $foundCategories = $wantedCategories === [] ? [] : Category::query()->whereIn('id', $wantedCategories)->pluck('id')->all();
+        foreach ($categories as $path => $field) {
+            if (array_diff($field['ids'], $foundCategories) !== []) {
+                $errors[$path] = "「{$field['label']}」で選んだカテゴリの中に、ショップに無いものがあります（削除したカテゴリかもしれません）。カテゴリを選び直してください。";
+            }
+        }
+
+        return $layout ? PageLayout::rename($errors) : $errors;
     }
 
     /**

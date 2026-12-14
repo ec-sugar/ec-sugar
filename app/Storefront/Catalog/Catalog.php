@@ -25,6 +25,7 @@ use App\Core\Media\Models\ShopMedia;
 use App\Core\Order\Preorders;
 use App\Core\Plugin\Contracts\StockComponentsProvider;
 use App\Core\Plugin\MemberBenefits;
+use App\Core\Plugin\MemberPricing;
 use App\Core\Plugin\Preorder\PreorderTerms;
 use App\Core\Plugin\Services\ListingVisibility;
 use App\Core\Plugin\Services\PluginStates;
@@ -53,7 +54,9 @@ use WeakMap;
  * 会員だけ・ランクだけの商品（ADR 0079）: 会員の特典の App が「この人に見せない」とした商品は、一覧・検索・商品の画面・写真・カート・注文の確定から除く。
  * 見る人はログインした会員（ゲストは誰でもない）。フィードとサイトマップのように誰に見せるか分からない所は asGuest() で、いつもゲストとして読む。
  * 店の内側の処理（在庫の知らせ・再入荷の知らせの入荷の見方・管理画面の「ショップで見る」など）は forShop() で、見る人を問わずに読む（送る相手ごとの確かめは呼ぶ側で）。
- * 見てよい会員に描く会員だけの商品の写真には、写真の経路（セッションを持たない）で確かめられる署名（MemberPhotoLink）を付ける
+ * 見てよい会員に描く会員だけの商品の写真には、写真の経路（セッションを持たない）で確かめられる署名（MemberPhotoLink）を付ける。
+ * 会員の値段（ADR 0114。会員グループの卸価格）: グループの会員には、札・商品の画面の種類・カートに入れられる種類の値段を、会員の値段の窓口（MemberPricing）の単価で出す。
+ * 注文の確定は同じ窓口から明細の単価を取る（表示と請求が同じ答え）。値段の順の並べ替えと値段の帯の絞り込みは定価で見る（SQL で集めるため）
  */
 final class Catalog
 {
@@ -65,6 +68,9 @@ final class Catalog
 
     /** 見る人を問わずに読む（forShop。店の内側の処理） */
     private bool $shop = false;
+
+    /** @var array<string, array{0: int, 1: int}|null> 商品 => 見る人の値段の一番安い額と一番高い額（会員の値段のある時だけ。ADR 0114） */
+    private array $memberRanges = [];
 
     /**
      * 要求 => 見る人 => 見せない商品（同じ要求の中で読み直さない。経路が持ち続ける窓口でも、次の要求では読み直す）
@@ -78,6 +84,7 @@ final class Catalog
         private readonly Preorders $preorders,
         private readonly MemberBenefits $benefits,
         private readonly ListingVisibility $visibility,
+        private readonly MemberPricing $pricing,
     ) {}
 
     /**
@@ -152,6 +159,31 @@ final class Catalog
         }
 
         return Member::viewerId();
+    }
+
+    /**
+     * 見る人に値段を見せず、売らないか（店まるごと卸の店。ADR 0114）。asGuest はゲストとして、forShop（店の内側の処理）は隠さない。
+     * 札・商品の画面・種類は額を 0 にして案内の文に置き換え、カートに入れられる種類は空にする（カートと注文の確定も断る）
+     */
+    public function hidesPrices(): bool
+    {
+        return ! $this->shop && $this->pricing->pricesHidden($this->viewer());
+    }
+
+    /**
+     * 値段の代わりに出す案内の文（hidesPrices() の時に）
+     */
+    public function priceNotice(): string
+    {
+        return $this->pricing->priceNotice();
+    }
+
+    /**
+     * 値段を隠す相手に、カートに入れさせない・注文に進めない時の文（店の案内の文から。カートの経路と行の組み立てが同じ文を出す）
+     */
+    public function hiddenPriceRefusal(): string
+    {
+        return preg_replace('/。+\z/u', '', $this->priceNotice()).'。カートに入れられるのは、お取引のある会員さまだけです。';
     }
 
     /**
@@ -246,13 +278,14 @@ final class Catalog
      * 予約の商品の available は在庫でなく予約の残りなので、在庫を見る App（再入荷のお知らせ・在庫の少ない知らせ）は preorder で除く
      *
      * @param  list<string>  $variantIds
-     * @return array<string, array{card: ListingCard, available: int, listingId: string, kind: string, preorder: string|null, digital: bool, inPerson: bool}>
+     * @return array<string, array{card: ListingCard, available: int, listingId: string, kind: string, preorder: string|null, digital: bool, inPerson: bool, memberPriced: bool}>
      */
     public function purchasableVariants(array $variantIds): array
     {
         $variantIds = array_values(array_filter($variantIds, static fn (string $id): bool => preg_match('/\A[0-9a-hjkmnp-tv-z]{26}\z/', $id) === 1));
 
-        if ($variantIds === []) {
+        // 値段を隠す相手には、どの種類も売らない（カートに入れる・組み立て直し・注文の確定が同じ答えを見る。ADR 0114）
+        if ($variantIds === [] || $this->hidesPrices()) {
             return [];
         }
 
@@ -273,11 +306,13 @@ final class Catalog
         $this->visibility->unsellable($listings->keys()->all());
         // 自分の在庫を持たない商品（セット商品）の分も、まとめて先に聞く
         $this->prefetchBuildable($listings->keys()->all());
+        // 会員の値段（ADR 0114）もまとめて先に聞く。注文の確定（PlaceOrder）も同じ窓口から同じ単価を取る
+        $memberPrices = $this->pricing->prices($this->viewer(), $variants->pluck('id')->all());
         $result = [];
 
         foreach ($variants as $variant) {
             $listing = $listings->get($variant->listing_id);
-            $price = $listing === null ? null : $variant->price($listing);
+            $price = $listing === null || $variant->price($listing) === null ? null : ($memberPrices[$variant->id] ?? $variant->price($listing));
 
             // 0 円の種類は、店の設定で売ると決めた店だけ
             if ($listing === null || $price === null || ($price === 0 && ! $this->settings->sellsFreeItems())) {
@@ -299,6 +334,8 @@ final class Catalog
                 'digital' => self::digital($listing),
                 // 役務（設置の代行など。受渡は in_person。ほかの品と同じ注文に入れない）
                 'inPerson' => self::inPerson($listing),
+                // 会員の値段の単価か（ADR 0114。クーポン・自動の割引・会員価格を重ねない）
+                'memberPriced' => isset($memberPrices[$variant->id]),
             ];
         }
 
@@ -403,12 +440,16 @@ final class Catalog
         $maxQuantity = $variants === []
             ? min(CartService::MAX_QUANTITY, $available)
             : max(array_map(static fn (ProductVariant $v): int => $v->maxQuantity, $variants));
+        // 値段を隠す相手には、カートに入れさせない（在庫の具合は今までどおり見せる。ADR 0114）
+        $maxQuantity = $this->hidesPrices() ? 0 : $maxQuantity;
 
         $blocks = ProductDescription::readBlocks($listing->description_blocks);
 
         // 説明の素の文は、読んだブロック（断る文字を外したもの）からつなぐ。保存済みの写しに向きを変える印などが残っていても出さない
         return new ProductView($this->card($listing, $available, preview: $preview, preorder: $term, unsellable: $unsellable), ProductDescription::plainText($blocks), $photos, $breadcrumbs, route('storefront.product', ['listingId' => $listing->id]),
-            $maxQuantity, $this->descriptionBlocks($blocks), ProductDescription::readSpecs($listing->specs), $options, $variants, $this->addonsOf($listing));
+            $maxQuantity, $this->descriptionBlocks($blocks), ProductDescription::readSpecs($listing->specs), $options, $variants,
+            // 値段を隠す相手（ADR 0114）には注文させないので、オプション（足す額を持つ）も渡さない
+            $this->hidesPrices() ? [] : $this->addonsOf($listing));
     }
 
     /**
@@ -475,8 +516,14 @@ final class Catalog
             ->withSum('stocks as stock_reserved', 'reserved')
             ->get();
 
+        // 会員の値段（ADR 0114）。種類の分をまとめて聞く
+        $memberPrices = $this->pricing->prices($this->viewer(), $rows->pluck('id')->all());
+        // 値段を隠す相手（店まるごと卸の店）には、種類の額を 0 にして案内の文に、入れられる数を 0 に
+        $hidden = $this->hidesPrices();
+        $notice = $hidden ? $this->priceNotice() : null;
+
         foreach ($rows as $row) {
-            $price = $row->price($listing);
+            $price = $row->price($listing) === null ? null : ($memberPrices[$row->id] ?? $row->price($listing));
             $valueIds = $row->valueIds();
 
             // 0 円の種類は、店の設定で売ると決めた店だけ。軸の値の欠けた種類は選べないので出さない
@@ -488,8 +535,8 @@ final class Catalog
             // 送らない品は在庫の具合を見ずに「在庫あり」（入れられる数だけ 1）
             [$availability, $remaining] = self::availability(self::digital($listing) && ! $unsellable ? CartService::MAX_QUANTITY : $available);
             $variants[] = new ProductVariant($row->id, $valueIds, implode(' / ', array_map(static fn (string $id): string => $labels[$id], $valueIds)),
-                $price, $listing->currency, $availability, $remaining, min(CartService::MAX_QUANTITY, $available),
-                $row->image_id === null ? null : ($photosById[$row->image_id] ?? null), $term?->releaseDate);
+                $hidden ? 0 : $price, $listing->currency, $availability, $remaining, $hidden ? 0 : min(CartService::MAX_QUANTITY, $available),
+                $row->image_id === null ? null : ($photosById[$row->image_id] ?? null), $term?->releaseDate, $hidden, $notice);
             $used += array_fill_keys($valueIds, true);
         }
 
@@ -817,13 +864,74 @@ final class Catalog
         $image = $listing->images->first();
         $photo = $image === null ? null : new ListingPhoto($image->id, $image->alt ?? $listing->title, $image->width, $image->height, $this->photoGrant($listing->id, $preview));
 
-        $min = $listing->getAttribute('variant_min_amount');
-        $max = $listing->getAttribute('variant_max_amount');
+        // 会員の値段（ADR 0114）があれば、その人に出す値段の幅で（SQL の幅は定価）
+        [$min, $max] = $price === null ? ($this->memberRange($listing) ?? [$listing->getAttribute('variant_min_amount'), $listing->getAttribute('variant_max_amount')])
+            : [null, null];
         $varies = $price === null && $min !== null && $max !== null && (int) $min !== (int) $max;
         $price ??= $min !== null ? (int) $min : (int) $listing->unit_amount;
+        // 値段を隠す相手（店まるごと卸の店。ADR 0114）には、額を 0 にして案内の文に（テーマが額を直に読んでも本当の額を出さない）
+        $hidden = $this->hidesPrices();
 
-        return new ListingCard($listing->id, $title ?? $listing->title, $price, $listing->currency, $availability, $remaining, $photo,
-            ProductDescription::readSummary($listing->summary), $varies, $listing->taxRateBp(), $preorder?->releaseDate);
+        return new ListingCard($listing->id, $title ?? $listing->title, $hidden ? 0 : $price, $listing->currency, $availability, $remaining, $photo,
+            ProductDescription::readSummary($listing->summary), ! $hidden && $varies, $listing->taxRateBp(), $preorder?->releaseDate,
+            $hidden, $hidden ? $this->priceNotice() : null);
+    }
+
+    /**
+     * 見る人に、この商品の販売中の種類が全部会員の値段か（ADR 0114。商品の画面に値引きの名前を出さないため。卸価格の明細に値引きは重ならない）
+     */
+    public function memberPricedOnly(string $listingId): bool
+    {
+        $viewer = $this->viewer();
+
+        if ($this->shop || $this->pricing->groupOf($viewer) === null) {
+            return false;
+        }
+
+        $ids = ListingVariant::query()->where('listing_id', $listingId)->where('status', VariantStatus::Active)->pluck('id')->all();
+
+        return $ids !== [] && count($this->pricing->prices($viewer, $ids)) === count($ids);
+    }
+
+    /**
+     * 見る人の値段の一番安い額と一番高い額（会員の値段のある種類がある時だけ。ADR 0114）。無ければ null（SQL で集めた定価の幅を使う）
+     *
+     * @return array{0: int, 1: int}|null
+     */
+    private function memberRange(Listing $listing): ?array
+    {
+        $viewer = $this->viewer();
+
+        if ($this->shop || $this->pricing->groupOf($viewer) === null) {
+            return null;
+        }
+
+        if (array_key_exists($listing->id, $this->memberRanges)) {
+            return $this->memberRanges[$listing->id];
+        }
+
+        $rows = ListingVariant::query()
+            ->where('listing_id', $listing->id)
+            ->where('status', VariantStatus::Active)
+            ->get(['id', 'listing_id', 'unit_amount']);
+        $memberPrices = $this->pricing->prices($viewer, $rows->pluck('id')->all());
+
+        if ($memberPrices === []) {
+            return $this->memberRanges[$listing->id] = null;
+        }
+
+        $amounts = [];
+
+        foreach ($rows as $row) {
+            $amount = $memberPrices[$row->id] ?? $row->price($listing);
+
+            // 0 円を売らない店では、0 円の種類を数えない（SQL の幅と同じ決まり）
+            if ($amount !== null && ($amount > 0 || $this->settings->sellsFreeItems())) {
+                $amounts[] = $amount;
+            }
+        }
+
+        return $this->memberRanges[$listing->id] = $amounts === [] ? null : [min($amounts), max($amounts)];
     }
 
     /**

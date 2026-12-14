@@ -45,8 +45,8 @@ final class ShopSampleCommand extends Command
     {
         $id = (string) $this->argument('id');
 
-        if (preg_match('/\A[a-z0-9][a-z0-9-]{0,30}[a-z0-9]\z/', $id) !== 1) {
-            $this->error('店の ID は英小文字・数字・ハイフンの 2〜32 文字です');
+        if (preg_match('/\A[a-z0-9]{2,32}\z/', $id) !== 1) {
+            $this->error('店の ID は英小文字・数字の 2〜32 文字です');
 
             return self::INVALID;
         }

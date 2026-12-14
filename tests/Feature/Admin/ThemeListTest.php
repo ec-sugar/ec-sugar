@@ -90,6 +90,35 @@ final class ThemeListTest extends TestCase
         $this->assertNotNull($this->send('GET', '/api/tenants/tla/themes')->json("themes.{$at}.content.published_at"));
     }
 
+    public function test_a_child_theme_that_cannot_be_used_is_listed_with_its_reason_and_cannot_be_chosen(): void
+    {
+        // 子テーマ: child は親 parent（1.2.0）の範囲 ^1.0 に入る。stray は ^2.0 で使えない
+        $this->registerParentThemes();
+        $this->tenant('tld');
+        $this->enrolledOperator();
+
+        /** @var list<array<string, mixed>> $rows */
+        $rows = $this->send('GET', '/api/tenants/tld/themes')->assertOk()->json('themes');
+        $themes = array_combine(array_column($rows, 'name'), $rows);
+        $this->assertNull($themes['child']['unavailable']);
+        $this->assertSame('parent', $themes['child']['parent']);
+        $this->assertNull($themes['parent']['parent']);
+        $this->assertStringContainsString('バージョン 1.2.0 は、この子テーマが対応する範囲（^2.0）の外', (string) $themes['stray']['unavailable']);
+        $this->assertSame('parent', $themes['stray']['parent']);
+        $this->assertNull($themes['stray']['screenshot']);
+        // 使えるテーマが先、使えないテーマは後ろ
+        $this->assertSame('stray', array_column($rows, 'name')[count($rows) - 1]);
+
+        // 選べない（入っていないテーマと同じく断る）。使える子テーマは選べる
+        $this->send('PUT', '/api/tenants/tld/shop-settings/theme', ['theme' => 'stray'])->assertUnprocessable();
+        $this->send('GET', '/api/tenants/tld/shop-settings/theme/impact?theme=stray')->assertUnprocessable();
+        $this->send('PUT', '/api/tenants/tld/shop-settings/theme', ['theme' => 'child'])->assertOk();
+        $this->send('GET', '/api/tenants/tld/themes')->assertOk()->assertJsonPath('chosen', 'child')->assertJsonPath('active', 'child');
+        // 使えないテーマの中身の画面と絵は、入っていないテーマと同じく 404
+        $this->send('GET', '/api/tenants/tld/themes/stray/pages/home')->assertNotFound();
+        $this->send('GET', '/api/themes/stray/screenshot')->assertNotFound();
+    }
+
     public function test_staff_with_read_access_can_read_the_list_but_not_other_shops(): void
     {
         $this->tenant('tlb');

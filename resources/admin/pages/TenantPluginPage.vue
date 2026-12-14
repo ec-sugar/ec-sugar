@@ -7,7 +7,7 @@ import { useOperation } from '../operation.js';
 import { crumbsFor, titleOf } from '../navigation.js';
 import { helpLink } from '../help/index.js';
 import { canInTenant, tenantName } from '../tenants.js';
-import { session } from '../session.js';
+import { isShopOwner } from '../access.js';
 import AppButton from '../components/ui/AppButton.vue';
 import AppNotice from '../components/ui/AppNotice.vue';
 import AppPanel from '../components/ui/AppPanel.vue';
@@ -47,8 +47,8 @@ const path = computed(() => `${base.value}/${encodeURIComponent(props.plugin)}`)
 const title = computed(() => (current.value ? current.value.title : titleOf('tenant-plugin')));
 const crumbs = computed(() => crumbsFor('tenant-plugin', props.tenant, tenantName(props.tenant), title.value));
 const canEdit = computed(() => canInTenant(props.tenant, 'operate'));
-// データを消す欄を出すか: 止めていて、口を持つ App で、オーナー（ボタンを隠すのは見た目のためだけ）
-const canPurge = computed(() => Boolean(current.value && !current.value.enabled && current.value.purgeable && session.operator?.role === 'owner'));
+// データを消す欄を出すか: 止めていて、口を持つ App で、この店の店のオーナー（ADR 0116。RequireShopOwner。ボタンを隠すのは見た目のためだけ）
+const canPurge = computed(() => Boolean(current.value && !current.value.enabled && current.value.purgeable && isShopOwner(props.tenant)));
 // 欄の並び（宣言は「名前 => 宣言」で来る。欄を描くのは核の部品 SettingFields で、商品の画面の App の欄と同じ）
 const fields = computed(() => (current.value?.settings ? Object.entries(current.value.settings.schema).map(([key, spec]) => ({ key, ...spec })) : []));
 // 写真の欄（ロゴなど）があれば、ショップの写真を読む（選ぶ・上げるは核の写真の欄の部品）

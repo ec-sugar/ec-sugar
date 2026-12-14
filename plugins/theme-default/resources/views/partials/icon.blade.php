@@ -1,6 +1,9 @@
-{{-- 線の絵柄（飾り。意味は隣の文字か aria-label で伝える）。$name: search・bag・account・arrow・check・lock・shipping・returns・secure・support --}}
+{{-- 線の絵柄（飾り。意味は隣の文字か aria-label で伝える）。$name: menu・search・bag・account・arrow・check・lock・shipping・returns・secure・support --}}
 <svg aria-hidden="true" focusable="false" width="{{ $size ?? 18 }}" height="{{ $size ?? 18 }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{ $stroke ?? 1.8 }}" stroke-linecap="round" stroke-linejoin="round">
     @switch($name)
+        @case('menu')
+            <path d="M4 7h16M4 12h16M4 17h16" />
+            @break
         @case('search')
             <circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" />
             @break

@@ -33,6 +33,7 @@ use Stancl\Tenancy\Database\Concerns\CentralConnection;
  * @property string $email
  * @property string|null $email_index 保存の前（新しい行）は空。保存すると必ず入る（DB が NOT NULL）
  * @property string $role owner | staff（ADR 0024）
+ * @property string $kind operator（運営）| shop（店の人。ADR 0116。運営のオーナーにはならない〔DB の制約〕）
  * @property CarbonImmutable|null $recovered_at 回復用のコードで戻った時（ADR 0038）
  * @property CarbonImmutable|null $disabled_at
  * @property CarbonImmutable|null $last_login_at
@@ -44,7 +45,16 @@ final class Operator extends Model implements AuthenticatableContract, PasskeyUs
     use HasUlids;
     use PasskeyAuthenticatable;
 
+    /** 運営の種類（ADR 0116） */
+    public const string KIND_OPERATOR = 'operator';
+
+    /** 店の人の種類（ADR 0116）。与えられた店の段階だけで、運営全体には届かない */
+    public const string KIND_SHOP = 'shop';
+
     protected $table = 'operators';
+
+    /** 作ったばかりの行も DB の既定と同じ種類で読む（保存の前に isShopPerson を聞いても運営） */
+    protected $attributes = ['kind' => self::KIND_OPERATOR];
 
     /** メールアドレスの HMAC の鍵を APP_KEY から導く文脈（変えると保存した email_index と合わなくなる） */
     private const string EMAIL_INDEX_CONTEXT = 'ec-sugar.operator-email-index.v1';
@@ -151,6 +161,20 @@ final class Operator extends Model implements AuthenticatableContract, PasskeyUs
     public function isActive(): bool
     {
         return $this->disabled_at === null;
+    }
+
+    /**
+     * 運営のオーナー（全部の店・全部の段階・運営全体の画面とメンバー。ADR 0024）。種類も見る（店の人は DB の制約で役割がスタッフに固定だが、
+     * 守りを 1 つに頼らない）
+     */
+    public function isOperatorOwner(): bool
+    {
+        return $this->kind !== self::KIND_SHOP && $this->role === 'owner';
+    }
+
+    public function isShopPerson(): bool
+    {
+        return $this->kind === self::KIND_SHOP;
     }
 
     /**

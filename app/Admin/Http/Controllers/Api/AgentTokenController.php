@@ -51,7 +51,7 @@ final class AgentTokenController extends Controller
         $operator = self::operator();
         $grant = AgentOAuthGrant::query()->find($grantId);
 
-        if (! $grant instanceof AgentOAuthGrant || ($grant->operator_id !== $operator->id && $operator->role !== 'owner')) {
+        if (! $grant instanceof AgentOAuthGrant || ($grant->operator_id !== $operator->id && ! $operator->isOperatorOwner())) {
             abort(404);
         }
 
@@ -76,7 +76,7 @@ final class AgentTokenController extends Controller
         $operator = self::operator();
         $token = AgentToken::query()->find($tokenId);
 
-        if (! $token instanceof AgentToken || ($token->operator_id !== $operator->id && $operator->role !== 'owner')) {
+        if (! $token instanceof AgentToken || ($token->operator_id !== $operator->id && ! $operator->isOperatorOwner())) {
             abort(404);
         }
 

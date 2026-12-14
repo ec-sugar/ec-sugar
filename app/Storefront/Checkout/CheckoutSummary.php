@@ -8,7 +8,9 @@ use App\Core\Fulfillment\DeliveryChoice;
 use App\Core\Money\Money;
 use App\Core\Payment\CheckoutMethods;
 use App\Core\Payment\Services\PaymentService;
+use App\Core\Plugin\MemberPricing;
 use App\Storefront\Cart\CartView;
+use App\Storefront\Members\Member;
 
 /**
  * 注文の最終確認の画面に渡す形（テーマ API の一部）。特商法の最終確認の画面の項目:
@@ -107,11 +109,20 @@ final readonly class CheckoutSummary
     public static function fingerprintOf(CartView $cart, ?CheckoutMethods $methods = null, ?DeliveryChoice $delivery = null, string $fields = '', string $payment = '', string $charges = ''): string
     {
         $parts = [];
+        $memberPriced = false;
 
         foreach ($cart->lines as $line) {
             if ($line['purchasable']) {
-                $parts[] = $line['lineId'].':'.$line['quantity'].':'.$line['lineTotal'];
+                // 会員の値段の行（卸価格。ADR 0114）は印を付ける（確かめた後に会員の値段が外れれば、額が同じでも確定しない）
+                $priced = $line['memberPriced'] ?? false;
+                $memberPriced = $memberPriced || $priced;
+                $parts[] = $line['lineId'].':'.$line['quantity'].':'.$line['lineTotal'].($priced ? ':m' : '');
             }
+        }
+
+        // 会員のグループの印も（確かめた後に別のグループへ移されたら確定しない）。会員の値段の行の無い注文は足さない（指紋は前と同じ）
+        if ($memberPriced) {
+            $parts[] = 'group:'.(app(MemberPricing::class)->groupOf(Member::viewerId())->mark ?? '');
         }
 
         // 値引き（ADR 0054・0065）: 効いた値引き（クーポンか自動の割引）の ID・名前（確かめた後に名前を直されたら、見せた行と注文の行が食い違う）と額・免じた送料も。確かめた後に条件が変わる・効く割引が入れ替われば確定しない。

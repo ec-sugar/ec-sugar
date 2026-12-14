@@ -29,6 +29,8 @@ use EcSugar\PluginDownloads\Models\DownloadGrant;
 use EcSugar\PluginFaq\Models\FaqItem;
 use EcSugar\PluginGift\Models\GiftOrder;
 use EcSugar\PluginLine\Models\LineMessage;
+use EcSugar\PluginMemberGroups\Models\Group;
+use EcSugar\PluginMemberGroups\Models\GroupMember;
 use EcSugar\PluginNewsletter\Models\NewsletterCampaign;
 use EcSugar\PluginPreorder\Models\PreorderListing;
 use EcSugar\PluginProductFeed\Models\Feed;
@@ -73,6 +75,8 @@ trait AppContractRecords
             'lottery' => $this->lotteryDraw(),
             // 会員ランクの画面の 1 件は会員ごと
             'member-ranks' => $this->contractAccount('rank@example.com')->id,
+            // 会員グループの画面の 1 件は、グループに入った会員（「グループから解除する」〔money〕が出る）
+            'member-groups' => $this->groupMember(),
             'wrapping' => $this->saved(new WrappingType, ['name' => '包装紙', 'price' => 300, 'position' => (int) WrappingType::query()->max('position') + 1]),
             'cart-reminder' => $this->saved(new CartReminder, ['transaction_id' => $this->contractOrder()->id, 'status' => 'queued']),
             // 並びを決めた商品（一覧と 1 件に出る。並びは店で 1 つなので、いちばん後ろに足す）
@@ -119,6 +123,15 @@ trait AppContractRecords
         CustomerAccount::query()->whereKey($account->id)->update(['member_since' => CarbonImmutable::now()]);
 
         return CustomerAccount::query()->findOrFail($account->id);
+    }
+
+    private function groupMember(): string
+    {
+        $account = $this->contractAccount('group@example.com');
+        $group = $this->saved(new Group, ['name' => '卸', 'position' => 1]);
+        $this->saved(new GroupMember, ['customer_account_id' => $account->id, 'group_id' => $group]);
+
+        return $account->id;
     }
 
     private function contractOrder(?Listing $listing = null, ?CustomerAccount $account = null): Transaction

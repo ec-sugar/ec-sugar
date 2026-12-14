@@ -10,5 +10,5 @@ namespace App\Core;
  */
 final class Version
 {
-    public const string CORE = '1.1.2';
+    public const string CORE = '1.2.0';
 }

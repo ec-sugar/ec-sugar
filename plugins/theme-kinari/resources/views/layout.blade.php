@@ -6,9 +6,11 @@
     {{-- 題・説明・canonical・OGP・構造化データは核の部品が出す（ADR 0061）。中はテーマの題で、検索に載せない画面（カート・注文など）で使う --}}
     <x-storefront::seo :seo="$seo">@yield('title', $shop->name)</x-storefront::seo>
     @yield('head')
-    @vite([$theme->stylesheet, $storefrontScript])
+    @vite([...$theme->stylesheets(), $storefrontScript])
     {{-- 店が選んだ色（核の部品。テーマの CSS の後に読む。ADR 0097） --}}
     <x-storefront::theme-style />
+    {{-- ページの移り変わり（核の部品。ふつうの画面でだけ CSS を読む。個人情報の画面・強さ none では何も出さない） --}}
+    <x-storefront::page-transition />
 </head>
 <body>
     {{-- デモの店の帯（核の部品。デモの店でだけ描く。ADR 0086） --}}
@@ -19,49 +21,14 @@
         <p class="bg-band-strong px-4 py-2 text-center text-xs text-ink-muted" data-test="announcement">{{ $announcement['text'] }}</p>
     @endif
 
-    <header class="relative border-b border-line">
-        {{-- 狭い画面では左右の列を中身（メニュー・会員とカートの入口）の幅にし、店の名前は真ん中で折り返す（長い名前が入口に重ならない） --}}
-        <div class="mx-auto grid min-h-19 max-w-[1360px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-5 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-4 sm:px-8">
-            <div class="flex items-center gap-7">
-                {{-- メニュー（スマホでは店内の案内がここだけになる）。<details> なので JS が無くても開け閉めでき、開け閉めの動きは核が付ける --}}
-                <details class="-ml-1" data-motion-menu data-test="menu">
-                    <summary class="flex size-11 cursor-pointer list-none items-center justify-center [&::-webkit-details-marker]:hidden" aria-label="メニュー">@include('theme-kinari::partials.icon', ['name' => 'menu', 'size' => 22])</summary>
-                    <nav aria-label="メニュー" class="absolute inset-x-0 top-full z-40 flex flex-col border-b border-line bg-canvas px-5 py-3 text-sm sm:px-8" data-motion-menu-panel>
-                        <a href="{{ route('storefront.products') }}" class="inline-flex min-h-11 items-center">すべての商品</a>
-                        <a href="{{ route('storefront.home') }}#category" class="inline-flex min-h-11 items-center">カテゴリ</a>
-                        <a href="{{ route('storefront.home') }}#looks" class="inline-flex min-h-11 items-center">コーディネート</a>
-                        {{-- 店の人が作った自由なページのうち、メニューに載せるもの（テーマ API 2 の $navPages。ADR 0039 区切り 3） --}}
-                        @foreach ($navPages as $link)
-                            <a href="{{ $link->url }}" class="inline-flex min-h-11 items-center" @if ($link->current) aria-current="page" @endif data-test="menu-nav-page">{{ $link->title }}</a>
-                        @endforeach
-                        <a href="{{ route('storefront.orders.lookup') }}" class="inline-flex min-h-11 items-center">ご注文の確認</a>
-                        <a href="#about" class="inline-flex min-h-11 items-center">お店について</a>
-                    </nav>
-                </details>
-                {{-- 検索・お気に入りは、機能ができるまで見た目だけ。会員の入口は本物 --}}
-                <nav aria-label="店内の案内" class="hidden flex-wrap items-center gap-7 text-[13px] md:flex">
-                    <a href="{{ route('storefront.products') }}" class="inline-flex min-h-11 items-center">すべての商品</a>
-                    <a href="{{ route('storefront.home') }}#category" class="inline-flex min-h-11 items-center">カテゴリ</a>
-                    <a href="{{ route('storefront.home') }}#looks" class="inline-flex min-h-11 items-center">コーディネート</a>
-                    @foreach ($navPages as $link)
-                        <a href="{{ $link->url }}" class="inline-flex min-h-11 items-center" @if ($link->current) aria-current="page" @endif data-test="nav-page">{{ $link->title }}</a>
-                    @endforeach
-                    <a href="#about" class="inline-flex min-h-11 items-center">お店について</a>
-                </nav>
-            </div>
-            <a href="{{ route('storefront.home') }}" class="font-display min-w-0 text-center text-[22px] leading-tight tracking-[0.18em] [overflow-wrap:anywhere] sm:text-[26px]" data-test="shop-logo">{{ $shop->name }}</a>
-            <div class="flex items-center justify-end gap-1">
-                <span class="hidden size-10 items-center justify-center sm:flex" aria-hidden="true">@include('theme-kinari::partials.icon', ['name' => 'search'])</span>
-                {{-- 会員の入口（テーマ API 2 の $account。ログイン中はマイページ、ほかはログイン）。絵柄だけなので文字は読み上げに --}}
-                <a href="{{ $account->url }}" class="flex size-11 items-center justify-center" aria-label="{{ $account->label }}" @if ($account->current) aria-current="page" @endif data-test="account-link">@include('theme-kinari::partials.icon', ['name' => 'account'])</a>
-                <span class="hidden size-10 items-center justify-center sm:flex" aria-hidden="true">@include('theme-kinari::partials.icon', ['name' => 'heart'])</span>
-                <a href="{{ route('storefront.cart') }}" class="relative flex size-11 items-center justify-center" aria-label="カート（{{ $cartCount }} 点）" data-test="cart-link" data-cart-link>
-                    @include('theme-kinari::partials.icon', ['name' => 'bag'])
-                    <span class="absolute top-1.5 right-1 flex min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] leading-4 text-on-accent {{ $cartCount > 0 ? '' : 'hidden' }}" aria-hidden="true" data-test="cart-count" data-cart-count>{{ $cartCount }}</span>
-                </a>
-            </div>
-        </div>
-    </header>
+    {{-- ヘッダー（セクション header。外枠が $sections から読むので sections/ に部品を置かない）。店の人が隠した・外したときは今までの形。
+         セクションの属性（data-section）は付けない（フッターと同じ。どの画面にも出るので、自由なページのプレビューにトップのセクションが混ざる） --}}
+    @include('theme-kinari::partials.header', [
+        'pattern' => $sections->get('header')?->pattern ?? 'default',
+        'showSearch' => $sections->get('header')?->offsetGet('search') !== 'hide',
+        'showAccount' => $sections->get('header')?->offsetGet('account') !== 'hide',
+        'menu' => array_values(array_filter($sections->get('header')->items ?? [], static fn (array $item): bool => $item['label'] !== null && $item['url'] !== null)),
+    ])
 
     <main id="main">
         @yield('content')

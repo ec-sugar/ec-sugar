@@ -1,0 +1,32 @@
+{
+    "theme_api": 2,
+    "parent": { "theme": "parent", "version": "^1.0" },
+    "motion": "rich",
+    "style": {
+        "palettes": {
+            "night": { "label": "夜", "colors": { "canvas": "#ffffff", "ink": "#111111", "accent": "#1c1c1a" } }
+        },
+        "fonts": { "mincho": { "label": "すべて明朝" } }
+    },
+    "sections": {
+        "hero": {
+            "label": "ヒーロー（子）",
+            "fields": {
+                "heading": { "type": "text", "label": "見出し", "max": 60 },
+                "lead": { "type": "text", "label": "添える一言", "max": 40 }
+            },
+            "example": { "heading": "子の見本の見出し", "lead": "子の一言" }
+        },
+        "banner": {
+            "label": "帯（子）",
+            "fields": { "text": { "type": "text", "label": "文", "max": 60 } },
+            "example": { "text": "子の帯" }
+        }
+    },
+    "pages": {
+        "home": {
+            "types": ["hero", "notice", "banner"],
+            "default": [{ "type": "hero" }, { "type": "notice" }, { "type": "banner" }]
+        }
+    }
+}

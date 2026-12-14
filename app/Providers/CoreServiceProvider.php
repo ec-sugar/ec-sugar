@@ -18,6 +18,7 @@ use App\Core\Payment\Contracts\PaymentWebhookReceiver;
 use App\Core\Payment\Jobs\DetachStoredCards;
 use App\Core\Payment\PaymentDrivers;
 use App\Core\Payment\Services\PaymentGatewayService;
+use App\Core\Plugin\MemberPricing;
 use App\Core\Plugin\PluginRegistry;
 use App\Core\Plugin\Services\PluginStates;
 use App\Core\Points\Services\PointService;
@@ -123,6 +124,9 @@ final class CoreServiceProvider extends ServiceProvider
 
         // 入っているプラグイン（ADR 0025）。プラグインのサービスプロバイダが boot で register する
         $this->app->singleton(PluginRegistry::class);
+
+        // 会員の値段（ADR 0114）は同じ要求・仕事の中で答えを覚える（札・カート・確定で同じ答えを使い、読み直しを減らす）
+        $this->app->scoped(MemberPricing::class);
 
         // 記録の受け手の登録簿と送り出し役（ADR 0089）。核と App が boot で受け手を足す。
         // App の受け手は、店でその App を使っている間に起きた記録だけ受ける（使う・使わないはプラグインの状態から。核の文脈どうしの頼り合いを作らないよう、ここでつなぐ）

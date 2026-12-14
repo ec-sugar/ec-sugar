@@ -8,6 +8,7 @@ use App\Core\Party\Events\CustomerLeft;
 use App\Core\Plugin\AccountLink;
 use App\Core\Plugin\PluginDefinition;
 use App\Core\Plugin\PluginRegistry;
+use App\Core\Plugin\ShopLink;
 use EcSugar\PluginNewsletter\Console\RunNewsletterCommand;
 use EcSugar\PluginNewsletter\Http\NewsletterController;
 use Illuminate\Console\Scheduling\Schedule;
@@ -68,6 +69,8 @@ final class NewsletterServiceProvider extends ServiceProvider
                     ->withoutMiddleware(ValidateCsrfToken::class);
             },
             accountLink: new AccountLink('newsletter', 'お知らせのメール', '/p/newsletter/account'),
+            // 管理画面のリンクの欄の候補。登録のフォーム
+            shopLinks: [new ShopLink('newsletter', 'メルマガの登録', '/p/newsletter')],
             adminPage: new NewsletterAdminPage,
             checkoutOptIn: new NewsletterCheckout,
         ));

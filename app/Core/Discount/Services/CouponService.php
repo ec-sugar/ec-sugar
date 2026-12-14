@@ -33,6 +33,9 @@ final class CouponService
 
     public const string USED_BY_YOU = 'このクーポンは、すでにご利用済みです。';
 
+    /** カートの商品が全部会員グループの価格の時（ADR 0114。値引きを重ねない） */
+    public const string MEMBER_PRICED = '会員グループの価格の商品には、クーポンや割引を重ねてお使いいただけません。';
+
     /** 店の人が決める欄（コードと method は作る時だけ。label は自動の割引だけ） */
     public const array FIELDS = ['name', 'label', 'kind', 'value', 'max_discount', 'target', 'target_ids', 'min_subtotal', 'min_quantity', 'starts_at', 'ends_at', 'usage_limit', 'per_customer_limit', 'members_only', 'status'];
 
@@ -68,7 +71,7 @@ final class CouponService
     }
 
     /**
-     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int}>  $lines  今買える行（amount はオプションを含む行の小計、quantity は数）
+     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int, fixed?: bool}>  $lines  今買える行（amount はオプションを含む行の小計、quantity は数）
      * @param  string|list<string>|null  $customerAccountIds  分かっていれば 1 人の回数を見る台帳（会員がログインしていれば会員とメールの両方の台帳で数える）
      * @param  DiscountContext|null  $context  まとめて読んだ数（無ければここで読む）
      */
@@ -83,7 +86,7 @@ final class CouponService
      * 照らした答えと、次に届く割引の一言のための不足を 1 度に（ADR 0065。理由を全部見るので、まとめて読んだ数 $context と使う）。
      * 不足は、足りないのが「数」か「額」のどちらか 1 つだけのときだけ（ほかの条件で使えない・もう使える・両方足りないなら null）。base は今の対象の行の小計
      *
-     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int}>  $lines
+     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int, fixed?: bool}>  $lines
      * @param  string|list<string>|null  $customerAccountIds
      * @return array{0: CouponOutcome, 1: array{quantity: int|null, amount: int|null, base: int, eligible: list<string>}|null}
      */
@@ -105,7 +108,7 @@ final class CouponService
      * 照らす割引の数を、1 回でまとめて読む（使った数・そのお客さんが使った数・カートの商品のカテゴリ）。割引の数に比例してクエリを増やさない
      *
      * @param  iterable<Coupon>  $coupons
-     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int}>  $lines
+     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int, fixed?: bool}>  $lines
      * @param  string|list<string>|null  $customerAccountIds
      */
     public function context(iterable $coupons, array $lines, string|array|null $customerAccountIds): DiscountContext
@@ -133,7 +136,7 @@ final class CouponService
     }
 
     /**
-     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int}>  $lines
+     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int, fixed?: bool}>  $lines
      * @param  array<string, string>  $problems
      * @param  list<string>  $eligible
      */
@@ -173,7 +176,7 @@ final class CouponService
      * 使えない理由を、見る順に（状態・期間・会員だけ・最低の購入額・対象・数・全体と 1 人の回数）。$all でなければ最初の 1 つで止める。
      * 文はお客さんに出す。自動の割引は名前で言う（「割引「秋のセール」は…」）
      *
-     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int}>  $lines
+     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int, fixed?: bool}>  $lines
      * @param  list<string>  $customerAccountIds
      * @return array{0: array<string, string>, 1: list<string>} [理由の印 => 文, 対象の行の鍵]
      */
@@ -203,7 +206,10 @@ final class CouponService
             return [$problems, []];
         }
 
-        if ($coupon->min_subtotal !== null && array_sum(array_column($lines, 'amount')) < $coupon->min_subtotal) {
+        // 最低の購入額は、値引きを重ねられる行だけで数える（会員の値段の行は数えない。ADR 0114）
+        $open = array_values(array_filter($lines, static fn (array $line): bool => ! ($line['fixed'] ?? false)));
+
+        if ($coupon->min_subtotal !== null && array_sum(array_column($open, 'amount')) < $coupon->min_subtotal) {
             $problems['min_subtotal'] = $what.'、商品の合計が '.Money::format($coupon->min_subtotal).' 以上で使えます。';
         }
 
@@ -213,7 +219,9 @@ final class CouponService
 
         $eligible = $this->eligible($coupon, $lines, $context);
 
-        if ($eligible === []) {
+        if ($eligible === [] && $lines !== [] && $open === []) {
+            $problems['target'] = self::MEMBER_PRICED;
+        } elseif ($eligible === []) {
             $problems['target'] = $coupon->isAutomatic() ? '割引「'.$coupon->label.'」の対象の商品が、カートにありません。' : 'このクーポンの対象の商品が、カートにありません。';
         }
 
@@ -238,7 +246,7 @@ final class CouponService
     }
 
     /**
-     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int}>  $lines
+     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int, fixed?: bool}>  $lines
      * @param  list<string>  $eligible
      */
     private static function baseOf(array $lines, array $eligible): int
@@ -256,7 +264,7 @@ final class CouponService
     /**
      * 対象の行の数の合計（まとめ買いの条件。ADR 0065）
      *
-     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int}>  $lines
+     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int, fixed?: bool}>  $lines
      * @param  list<string>  $eligible
      */
     private static function quantityOf(array $lines, array $eligible): int
@@ -275,7 +283,7 @@ final class CouponService
      * 注文にクーポンを使った記録を残す（注文を作るトランザクションの中、台帳のロックの後で呼ぶ）。
      * クーポンの行を錠で取り、照らし直す（同時の注文で回数の上限を超えない・確かめた後に止められた）。使えなければ CouponRejected
      *
-     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int}>  $lines
+     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int, fixed?: bool}>  $lines
      * @param  string|list<string>|null  $customerAccountIds  1 人の回数を数える台帳（会員とメール）。記録には最初の ID を残す
      * @param  array<int|string, int>  $allocations  明細の位置 => 値引きの額
      */
@@ -579,7 +587,7 @@ final class CouponService
     }
 
     /**
-     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int}>  $lines
+     * @param  list<array{key: string, listingId: string, amount: int, quantity?: int, fixed?: bool}>  $lines
      * @return list<string>
      */
     private function eligible(Coupon $coupon, array $lines, ?DiscountContext $context = null): array
@@ -595,7 +603,8 @@ final class CouponService
 
         $keys = [];
         foreach ($lines as $line) {
-            if ($line['amount'] > 0 && ($listings === null || in_array($line['listingId'], $listings, true))) {
+            // 会員の値段の行（卸価格。ADR 0114）には、どの値引きも重ねない
+            if ($line['amount'] > 0 && ! ($line['fixed'] ?? false) && ($listings === null || in_array($line['listingId'], $listings, true))) {
                 $keys[] = $line['key'];
             }
         }

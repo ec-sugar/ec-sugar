@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Plugin\Services;
 
 use App\Core\Listing\Models\Listing;
+use App\Core\Plugin\Contracts\ListingPanelFieldsFor;
 use App\Core\Plugin\Contracts\ListingPanelHandler;
 use App\Core\Plugin\Contracts\ListingPanelScope;
 use App\Core\Plugin\ListingPanelNotFound;
@@ -22,10 +23,17 @@ use LogicException;
  *
  * 核が受け持つのは、欄の宣言の確かめ（文・切り替え・選ぶだけ。秘密は出さない）と、値の形の確かめ（App の設定と同じ決まり。SettingSpec::problem）。
  * 書かなかった欄は今の値で埋め、全部の欄がそろった値を係に渡す（「1 つ以上」のような欄をまたぐ決まりを係が確かめられるように）。
- * 欄をまたぐ決まり・保存（連鎖のロック・行のロック・イベント）は係が受け持つ
+ * 欄をまたぐ決まり・保存（連鎖のロック・行のロック・イベント）は係が受け持つ。
+ * 欄を商品ごとに決める係（ListingPanelFieldsFor。会員グループの種類 × グループの卸価格）は、表示も保存の確かめも fieldsFor(商品) の同じ欄で
  */
 final class ListingPanels
 {
+    /**
+     * 商品の画面の選ぶ欄の選択肢の上限。マニフェストの設定（AppManifest::MAX_OPTIONS の 20）より多くしてある:
+     * 欄は App が商品ごとに作り、会員グループの「表示する相手」は「すべての人」とグループ（20 まで）で 21 になるため（ADR 0114 の作って決めたこと）
+     */
+    public const int MAX_OPTIONS = 30;
+
     public function __construct(
         private readonly PluginRegistry $registry,
         private readonly PluginStates $states,
@@ -68,7 +76,7 @@ final class ListingPanels
             throw new ListingPanelNotFound;
         }
 
-        $specs = $this->specs($definition, $handler);
+        $specs = $this->specs($definition, $handler, $listing);
         $values = $this->check($specs, $input, $handler->read($listing));
 
         try {
@@ -104,7 +112,7 @@ final class ListingPanels
      */
     private function present(PluginDefinition $plugin, ListingPanelHandler $handler, Listing $listing): array
     {
-        $specs = $this->specs($plugin, $handler);
+        $specs = $this->specs($plugin, $handler, $listing);
         $read = $handler->read($listing);
         $values = [];
 
@@ -133,13 +141,14 @@ final class ListingPanels
     }
 
     /**
-     * 係の欄の宣言を確かめる（App の作り間違いなので、合わなければ開発の誤りとして止める）
+     * 係の欄の宣言を確かめる（App の作り間違いなので、合わなければ開発の誤りとして止める）。
+     * 商品ごとに欄を決める係（ListingPanelFieldsFor）は、その商品の欄で（決まりは同じ）
      *
      * @return array<string, SettingSpec>
      */
-    private function specs(PluginDefinition $plugin, ListingPanelHandler $handler): array
+    private function specs(PluginDefinition $plugin, ListingPanelHandler $handler, Listing $listing): array
     {
-        $fields = $handler->fields();
+        $fields = $handler instanceof ListingPanelFieldsFor ? $handler->fieldsFor($listing) : $handler->fields();
         $out = [];
 
         if ($fields === [] || count($fields) > AppManifest::MAX_SETTINGS) {
@@ -154,7 +163,7 @@ final class ListingPanels
                 $spec->secret => '秘密の欄は出せません',
                 $spec->type === SettingType::Media => '写真の欄は App の設定だけで使えます',
                 $spec->type === SettingType::Text && ($spec->pattern === null || $spec->max === null || $spec->max < 1 || $spec->max > SettingType::TEXT_CAP) => '文の欄には形の決まりと長さの上限が要ります',
-                $spec->type === SettingType::Choice && ($spec->options === [] || count($spec->options) > AppManifest::MAX_OPTIONS) => '選ぶ欄の選択肢は 1〜'.AppManifest::MAX_OPTIONS.' 個',
+                $spec->type === SettingType::Choice && ($spec->options === [] || count($spec->options) > self::MAX_OPTIONS) => '選ぶ欄の選択肢は 1〜'.self::MAX_OPTIONS.' 個',
                 default => null,
             };
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Admin\Http\Middleware;
 
 use App\Admin\Models\Operator;
+use App\Admin\Services\AdminEntrance;
 use App\Admin\Services\AuditLog;
 use App\Admin\Services\OperatorSessions;
 use App\Admin\Services\RevokedSessions;
@@ -22,6 +23,7 @@ use Symfony\Component\HttpFoundation\Response;
  * - ログアウトしたセッションの番号（RevokedSessions）は、ログインが書き戻されていても締め出す
  * - ログイン中のセッションの行（OperatorSessions）が無い・終えたなら締め出す（パスキーを消した・ほかの端末を全部ログアウト）。
  *   行の無いセッション（この仕組みの前のログイン）もログインし直させる
+ * - 運営のアカウントが、決めた接続元の外から使われたら締め出す（入口を開いた形。ADR 0119）
  */
 final class EnsureOperatorIsActive
 {
@@ -45,6 +47,8 @@ final class EnsureOperatorIsActive
             ! $operator->fresh()?->isActive() => 'disabled',
             ! is_int($authenticatedAt) || CarbonImmutable::now()->getTimestamp() - $authenticatedAt > $maxAge => 'expired',
             ! $this->sessions->alive($request, $operator) => 'ended',
+            // 運営のアカウントのセッションを、決めた接続元の外へ持ち出して使わせない（入口を開いた形。ADR 0119）
+            ! AdminEntrance::allows($operator, $request->ip()) => 'source',
             default => null,
         };
 
@@ -53,7 +57,7 @@ final class EnsureOperatorIsActive
                 $current = $this->sessions->current($request);
 
                 // 止めた・期限を過ぎたセッションの行も終えておく（一覧に残さない）
-                if ($current !== null && in_array($reason, ['disabled', 'expired', 'revoked'], true)) {
+                if ($current !== null && in_array($reason, ['disabled', 'expired', 'revoked', 'source'], true)) {
                     $this->sessions->end($operator, $current, $reason === 'revoked' ? 'logout' : $reason);
                 }
 

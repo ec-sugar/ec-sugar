@@ -1,7 +1,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue';
 import { api } from '../api.js';
-import { formatAmount, formatDate, ORDER_STATUS_LABELS, ORDER_STATUS_TONES, shortId } from '../format.js';
+import { isOperatorOwner, isShopOwner } from '../access.js';
+import { formatAmount, formatDate, formatDay, ORDER_STATUS_LABELS, ORDER_STATUS_TONES, shortId } from '../format.js';
 import { crumbsFor } from '../navigation.js';
 import { helpLink } from '../help/index.js';
 import { SETUP_STEPS, stepNote, welcomeLater, welcomeSlides } from '../setup.js';
@@ -47,12 +48,17 @@ const welcomeOpen = ref(false);
 // 公開した店の開設の手順を開いているか（準備中の店はいつも開いている）
 const setupOpen = ref(false);
 
-// サンプルをまとめて消す（オーナーだけ。商品の一覧の帯と同じ流れ。消したら読み直す）
+// サンプルをまとめて消す（店のオーナーだけ。ADR 0116。商品の一覧の帯と同じ流れ。消したら読み直す）
 const sampleRemoval = useSampleRemoval(() => props.tenant, { after: () => load() });
 
 const name = computed(() => overview.value?.tenant.name ?? tenantName(props.tenant));
-const isOwner = computed(() => session.operator?.role === 'owner');
-// 動きに問題があることの帯（ADR 0043）。オーナーにだけ（直すのはオーナーの仕事）。数は中央の軽い API の要対応の件数で、
+// 運営のオーナー（運営ダッシュボードの要対応の帯・パスキーの通知の強さ）と、この店の店のオーナー（サンプルの片付け・運営の立ち入り）。判定は access.js
+const isOwner = computed(() => isOperatorOwner());
+const ownsShop = computed(() => isShopOwner(props.tenant));
+// 運営がこの店の管理画面を開いた記録（ADR 0116 の 5。直近 30 日、日ごとに 1 行）。店のオーナーにだけ出す。
+// 運営のオーナー自身には出さない（自分の立ち入りを並べても意味が無い）。読めない（まだ無い API の 404・権限の 403 など）ときは何も出さない
+const operatorEntries = ref([]);
+// 動きに問題があることの帯（ADR 0043）。運営のオーナーにだけ（直すのは運営のオーナーの仕事）。数は中央の軽い API の要対応の件数で、
 // 店の API からは取らない（店の文脈の中で中央の表を読まない）。取れなくても画面は止めず、帯を出さないだけ
 const alerts = ref(0);
 const opened = computed(() => setup.value?.opened === true);
@@ -185,6 +191,28 @@ async function loadAlerts() {
 
 watch([() => props.tenant, isOwner], loadAlerts, { immediate: true });
 
+async function loadOperatorEntries() {
+    operatorEntries.value = [];
+
+    if (!ownsShop.value || isOwner.value) {
+        return;
+    }
+
+    const tenant = props.tenant;
+
+    try {
+        const data = await api('GET', path('operator-entries'));
+        // 読み終える前に別の店へ移っていたら捨てる
+        if (tenant === props.tenant && Array.isArray(data?.entries)) {
+            operatorEntries.value = data.entries.filter((entry) => typeof entry?.name === 'string' && typeof entry?.date === 'string');
+        }
+    } catch {
+        operatorEntries.value = [];
+    }
+}
+
+watch([() => props.tenant, ownsShop, isOwner], loadOperatorEntries, { immediate: true });
+
 // 「ようこそ」を閉じる（もう出さない）。印を置けなくても、この画面では閉じる（次に開いた時にもう一度出るだけ）
 function closeWelcome() {
     welcomeOpen.value = false;
@@ -212,7 +240,7 @@ function laterWelcome() {
             </AppButton>
         </template>
     </PageHeader>
-    <!-- 動きに問題がある（運営ダッシュボードの要対応が 1 件以上）。オーナーにだけ。-->
+    <!-- 動きに問題がある（運営ダッシュボードの要対応が 1 件以上）。運営のオーナーにだけ。-->
     <AppNotice v-if="isOwner && alerts > 0" tone="error" :live="false" data-test="ops-alert-banner">
         <span>システムに問題があります（要対応 {{ alerts }} 件）。<TextLink :to="{ name: 'operations' }" data-test="ops-alert-link">運営ダッシュボードを見る</TextLink></span>
     </AppNotice>
@@ -221,7 +249,7 @@ function laterWelcome() {
     <UnusualSessionNotice />
     <SinglePasskeyNotice
         v-if="session.passkeys?.count === 1"
-        :owner="session.operator?.role === 'owner'"
+        :owner="isOwner"
         :synced="session.passkeys.synced"
         link
         data-test="single-passkey"
@@ -250,6 +278,14 @@ function laterWelcome() {
                 <li v-for="refund in overview.refund_issues" :key="refund.id">
                     <TextLink :to="{ name: 'transaction', params: { tenant, transaction: refund.transaction_id } }">注文 {{ shortId(refund.transaction_id) }}（{{ formatAmount(refund.amount, 'JPY') }}・{{ refund.failure_reason === 'external_refund' ? 'Stripe の画面で返金された' : ({ failed: '返金に失敗', reversed: '返金後に取り消された', held: '金額が違うため保留', requested: '処理が途中のまま', pending: '手続きに時間がかかっている' }[refund.status] ?? refund.status) }}）</TextLink>
                 </li>
+            </ul>
+        </AppNotice>
+
+        <!-- 運営がこの店の管理画面を開いた日（ADR 0116 の 5）。店のオーナーにだけ。同じことはメールでも届く -->
+        <AppNotice v-if="operatorEntries.length > 0" tone="info" :live="false" data-test="operator-entries">
+            <span>運営のメンバーが、この店の管理画面を開きました（直近 30 日）。</span>
+            <ul class="flex flex-col gap-1">
+                <li v-for="entry in operatorEntries" :key="`${entry.date}-${entry.name}`" data-test="operator-entry">運営の {{ entry.name }} がこの店の管理画面を開きました（{{ formatDay(entry.date) }}）</li>
             </ul>
         </AppNotice>
 
@@ -340,8 +376,8 @@ function laterWelcome() {
                                             <AppButton size="sm" variant="ghost" :to="{ name: 'listings', params: { tenant } }" data-test="sample-open-listings">商品の一覧</AppButton>
                                         </template>
                                         <template v-else-if="item.key === 'remove' && remaining">
-                                            <SampleRemoveButton v-if="isOwner" :removal="sampleRemoval" />
-                                            <AppText v-else as="span" size="sm" tone="soft">削除できるのはオーナーだけです。</AppText>
+                                            <SampleRemoveButton v-if="ownsShop" :removal="sampleRemoval" />
+                                            <AppText v-else as="span" size="sm" tone="soft">削除できるのは店のオーナーだけです。</AppText>
                                         </template>
                                     </template>
                                 </SubSteps>

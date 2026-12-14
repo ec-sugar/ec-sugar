@@ -19,6 +19,9 @@ final class Wireframe
     public const array NAMES = [
         // お知らせの帯
         'announcement-bar' => 'ページの上の細いバーに 1 行の文',
+        'header-standard' => 'ヘッダー: ロゴと検索の欄とカート、下にメニューの並び',
+        'header-centered' => 'ヘッダー: 左にメニューの印、中央にロゴ、右に道具とカート',
+        'header-compact' => 'ヘッダー: ロゴ・メニュー・カートを細い 1 行に',
         // ヒーロー
         'hero-full' => '写真が幅いっぱい、文字を写真に重ねる',
         'hero-split' => '写真と文を左右に',

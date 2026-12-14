@@ -139,6 +139,20 @@
 }
 
 /*
+ * 購入まわりの核の画面（カート・注文の入力と確認・ご注文の確認と状況・特商法の表記。核の resources/storefront/purchase.css が読む変数）。
+ * このテーマは題を見出しの字（明朝）で大きく字間を空け、欄の線を濃く、ボタンの字は細く字間を空ける。外枠の main は余白を持たないので、
+ * 幅と余白は核の画面が持つ（--sugar-purchase-frame は既定の 1 のまま）。写真の地の色は、このテーマの名前（photo-bg）を核の名前（photo）に渡す
+ */
+:root {
+    --sugar-title-size: 28px;
+    --sugar-title-tracking: 0.06em;
+    --sugar-field-border: var(--color-line-strong);
+    --sugar-button-weight: 400;
+    --sugar-button-tracking: 0.08em;
+    --color-photo: var(--color-photo-bg);
+}
+
+/*
  * 核が描く画面（会員のログイン・コード・マイページ、外部送信に関する公表、Cookie の設定。.sugar-page）。
  * この外枠の main は余白を持たない（画面ごとに箱を持つ）ので、核の画面にも左右の余白を付けて真ん中に置く。
  * 核の規則は :where() で強さ 0（resources/storefront/apps.css）。層の外に書く

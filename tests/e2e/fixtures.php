@@ -7,7 +7,9 @@ declare(strict_types=1);
 |
 |   php tests/e2e/fixtures.php reset                    ec_e2e（作業ごとに分けたときは ec_e2e_<文字>。tests/e2e/env.js の E2E_DB）を作り直す（前回のテナントは DB とロールごと消す）。global-setup が 1 回だけ呼ぶ
 |   php tests/e2e/fixtures.php cleanup                  場面が作ったテナントを DB とロールごと消す。global-teardown が終わった後に 1 回だけ呼ぶ
-|   php tests/e2e/fixtures.php operator [--grant=店:段階]  運営を 1 人作り、パスキーの登録 URL を返す（場面ごとに新しい運営。--grant でその店だけのスタッフに）
+|   php tests/e2e/fixtures.php operator [--grant=店:段階] [--shop]  運営を 1 人作り、パスキーの登録 URL を返す（場面ごとに新しい運営。--grant でその店だけのスタッフに。
+|                                                       段階は read・operate・money・owner〔店のオーナー〕。--shop は運営でなく店の人〔ADR 0116〕。--grant と組で）
+|   php tests/e2e/fixtures.php invitation 店 [--level=段階]  その店への招待を 1 件作り、招待のリンク（/invite#トークン）と宛先を返す（メールは外へ出ないので）
 |   php tests/e2e/fixtures.php tenant [--listings=N] [--draft=N] [--stock=N] [--html-name] [--transaction] [--awaiting=N] [--theme=名前] [--every-pattern] [--showcase] [--embeds] [--no-apps] [--tags] [--consent-banner] [--preparing] [--samples] [--stray] [--customers] [--subscription] [--subscriptions]
 |                                                       テナントを 1 つ作る（場面ごとに新しいテナント）。商品・取引も入れられる。
 |                                                       --subscriptions は定期便の App を使い、会員の定期便を 2 つ（続いている・お休み）入れる（管理画面の App の画面。ADR 0051）
@@ -15,12 +17,14 @@ declare(strict_types=1);
 |   php tests/e2e/fixtures.php collect テナント            運営全体の画面の数を、その店だけ集める（operations:collect --tenant）
 |   php tests/e2e/fixtures.php member-code テナント メール  会員のログインのコードを出し直して返す（メールは外へ出ないので）
 |   php tests/e2e/fixtures.php audit テナント 種類          その店の監査ログのうち、その種類の記録の data を古い順に返す（お客さんの名前と連絡先を見た記録）
+|   php tests/e2e/fixtures.php header テナント パターン     トップのヘッダーをそのパターンと長い文字のメニュー 8 つで公開する
 |
 | 消す操作をするので、DB が ec_e2e か ec_e2e_<文字> で本番でないときだけ動く（設定の控え・店の DB の頭・写真の置き場がその DB と組かも確かめる）。
 */
 
 use App\Admin\Models\AuditEvent;
 use App\Admin\Models\Operator;
+use App\Admin\Models\OperatorInvitation;
 use App\Admin\Services\OperatorAccess;
 use App\Admin\Services\OperatorEnrollments;
 use App\Core\Catalog\Services\CategoryService;
@@ -146,15 +150,23 @@ $result = match ($command) {
 
     'operator' => (static function () use ($options, $suffix): array {
         $id = $suffix();
-        $operator = Operator::create(['name' => "E2E 運営 {$id}", 'email' => "e2e-{$id}@example.com"]);
-        // --grant=店:段階: スタッフにして、その店だけ段階を与える（段階ごとの出し分けを確かめる）
+        // --shop: 店の人（ADR 0116）。運営の役割を持たない（スタッフに固定）ので、--grant で入れる店を与える
+        $shopPerson = in_array('--shop', $options, true);
+        // --grant=店:段階: スタッフにして、その店だけ段階を与える（段階ごとの出し分けを確かめる。owner は店のオーナー〔ADR 0116〕）
         $grant = null;
 
         foreach ($options as $option) {
-            if (preg_match('/\A--grant=([a-z0-9][a-z0-9_-]{0,62}):(read|operate|money)\z/', $option, $m) === 1) {
+            if (preg_match('/\A--grant=([a-z0-9][a-z0-9_-]{0,62}):(read|operate|money|owner)\z/', $option, $m) === 1) {
                 $grant = [$m[1], $m[2]];
             }
         }
+
+        if ($shopPerson && $grant === null) {
+            throw new InvalidArgumentException('--shop は --grant=店:段階 と組で使う');
+        }
+
+        $operator = new Operator(['name' => ($shopPerson ? 'E2E 店の人 ' : 'E2E 運営 ').$id, 'email' => "e2e-{$id}@example.com"]);
+        $operator->forceFill(['kind' => $shopPerson ? Operator::KIND_SHOP : Operator::KIND_OPERATOR])->save();
 
         if ($grant !== null) {
             app(OperatorAccess::class)->grant($operator, (string) Tenant::query()->findOrFail($grant[0])->getTenantKey(), $grant[1], 'cli:e2e');
@@ -164,6 +176,32 @@ $result = match ($command) {
         }
 
         return ['enrollUrl' => app(OperatorEnrollments::class)->issue($operator, 'e2e')['url'], 'name' => $operator->name, 'email' => $operator->email];
+    })(),
+
+    // 店の人の招待（ADR 0116）。招待の画面（ShopInvitations）と同じ形の行を作り、メールの代わりにリンクを返す。
+    // 宛先は新しいアドレス（アカウントが無い人。受けると名前とパスキーの登録へ進む）
+    'invitation' => (static function () use ($options, $suffix): array {
+        $tenant = Tenant::query()->findOrFail($options[0] ?? '');
+        $level = 'read';
+
+        foreach ($options as $option) {
+            if (preg_match('/\A--level=(read|operate|money|owner)\z/', $option, $m) === 1) {
+                $level = $m[1];
+            }
+        }
+
+        $email = Operator::normalizeEmail("e2e-invited-{$suffix()}@example.com");
+        $token = bin2hex(random_bytes(32));
+        OperatorInvitation::create([
+            'tenant_id' => (string) $tenant->getTenantKey(),
+            'email' => $email,
+            'email_index' => Operator::emailIndex($email),
+            'level' => $level,
+            'token_hash' => hash('sha256', $token),
+            'expires_at' => now()->addHours((int) config('admin.invitation_hours')),
+        ]);
+
+        return ['url' => config('admin.url').'/invite#'.$token, 'email' => $email, 'level' => $level];
     })(),
 
     'tenant' => (static function () use ($options, $suffix): array {
@@ -383,7 +421,38 @@ $result = match ($command) {
             ->map(static fn (AuditEvent $event): array => $event->data)->values()->all()];
     })(),
 
-    default => throw new InvalidArgumentException('使い方: fixtures.php reset | cleanup | operator | tenant [--listings=N] [--draft=N] [--stock=N] [--html-name] [--transaction] [--awaiting=N] [--stripe] [--theme=名前] [--every-pattern] [--showcase] [--embeds] [--no-apps] [--tags] [--consent-banner] [--preparing] [--samples] [--stray] [--customers] [--subscription] [--subscriptions] | sales テナント | stock テナント 増減 | collect テナント | member-code テナント メール | audit テナント 種類'),
+    // トップのヘッダーを、あるパターンと長い文字のメニュー 8 つで公開する（スマホの幅で横にはみ出さないことを確認する）。ほかのセクションはテーマの最初の並び
+    'header' => (static function () use ($options): array {
+        $pattern = $options[1] ?? '';
+
+        if (preg_match('/\A[a-z]{1,20}\z/', $pattern) !== 1) {
+            throw new InvalidArgumentException('使い方: fixtures.php header テナント パターン');
+        }
+
+        // パターン（2 つ目の引数）を確かめたので、その前の店もある
+        $tenant = Tenant::query()->findOrFail($options[0]);
+        tenancy()->initialize($tenant);
+
+        try {
+            $theme = is_string($chosen = $tenant->getAttribute('theme')) ? $chosen : 'default';
+            $schema = app(ThemeRegistry::class)->get($theme)->schema();
+            $tagline = isset($schema->section('header')?->fields['tagline']) ? ['tagline' => 'とても長い一言が折り返しても横にはみ出さないことを確かめる'] : [];
+            $menu = array_map(static fn (int $n): array => ['label' => "とても長いメニューの項目の名前その{$n}", 'url' => '/products'], range(1, 8));
+            $sections = array_map(static fn (array $entry): array => $entry['type'] === 'header'
+                ? ['type' => 'header', 'pattern' => $pattern, 'values' => $tagline, 'items' => $menu]
+                : ['type' => $entry['type'], 'pattern' => $entry['pattern']], ThemeContentService::pageSpec($schema, 'home')->default);
+            $content = app(ThemeContentService::class);
+            $current = $content->current($theme);
+            $version = $content->savePage($theme, $schema, 'home', $current?->id, $current->revision ?? 0, $sections, 'system:e2e');
+            $content->publish($theme, $schema, $version->id, $version->revision, 'system:e2e');
+
+            return ['pattern' => $pattern];
+        } finally {
+            tenancy()->end();
+        }
+    })(),
+
+    default => throw new InvalidArgumentException('使い方: fixtures.php reset | cleanup | operator | tenant [--listings=N] [--draft=N] [--stock=N] [--html-name] [--transaction] [--awaiting=N] [--stripe] [--theme=名前] [--every-pattern] [--showcase] [--embeds] [--no-apps] [--tags] [--consent-banner] [--preparing] [--samples] [--stray] [--customers] [--subscription] [--subscriptions] | sales テナント | stock テナント 増減 | collect テナント | member-code テナント メール | audit テナント 種類 | header テナント パターン'),
 };
 
 echo json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
@@ -507,7 +576,8 @@ function placeEveryPattern(string $theme): void
             // 1 つのページに置ける数（limit。フッターなど）までに絞る（角砂糖・kinari のフッターはパターンが 3 つで 1 つまで）
             foreach (array_slice(array_keys($spec->patterns ?? []), 0, $spec?->limit) as $pattern) {
                 $sections[] = ['type' => $type, 'pattern' => $pattern, 'values' => $row($spec->fields),
-                    'items' => $spec->hasItems() ? array_fill(0, min(3, $spec->maxItems), $row($spec->itemFields)) : [],
+                    // ヘッダーのメニューは空のまま（いつものメニューに自由なページが載る。店のメニューの形は header の下ごしらえで確認する）
+                    'items' => $spec->hasItems() && $type !== 'header' ? array_fill(0, min(3, $spec->maxItems), $row($spec->itemFields)) : [],
                     'blocks' => array_values(array_map(static fn (BlockSpec $block): array => ['type' => $block->key, 'values' => $row($block->fields)], $spec->blocks))];
             }
         }

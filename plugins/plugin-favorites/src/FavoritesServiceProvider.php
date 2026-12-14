@@ -8,6 +8,7 @@ use App\Core\Party\Events\CustomerLeft;
 use App\Core\Plugin\AccountLink;
 use App\Core\Plugin\PluginDefinition;
 use App\Core\Plugin\PluginRegistry;
+use App\Core\Plugin\ShopLink;
 use EcSugar\PluginFavorites\Console\RunFavoritesCommand;
 use EcSugar\PluginFavorites\Http\FavoritesController;
 use Illuminate\Console\Scheduling\Schedule;
@@ -48,6 +49,8 @@ final class FavoritesServiceProvider extends ServiceProvider
             tenantMigrations: __DIR__.'/../database/migrations',
             purchaseOptions: new FavoriteButton,
             accountLink: new AccountLink('favorites', 'お気に入り', '/p/favorites/list'),
+            // 管理画面のリンクの欄の候補。ログインしていない人はログインの画面へ
+            shopLinks: [new ShopLink('favorites', 'お気に入り', '/p/favorites/list')],
             adminPage: new FavoritesAdminPage,
             storefrontRoutes: static function (): void {
                 $token = '[A-Za-z0-9_-]{43}';

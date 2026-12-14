@@ -223,29 +223,33 @@ ec_kv_get() {
 }
 # $1 ファイル $2 鍵 $3 値。最初の「鍵=」の行を置き換え、無ければ足す。同じ置き場の仮のファイルに書いてから入れ替える（途中で切れても壊れない）。
 # 仮のファイルは umask 077 の下で作る（合言葉を書いている途中にほかの利用者から読めないように）。元のファイルがあれば、権限と持ち主を
-# 先に写してから（cp -p。GNU と BSD の両方で動く）中身を書く
+# 先に写してから（cp -p。GNU と BSD の両方で動く）中身を書く。
+# 書けなかった時（空きが無い・読み取り専用など）は、元のファイルを変えずに 1 を返す（途中で切れた中身に入れ替えない。書けていないのに書いたことにしない）
 ec_kv_set() {
-    local file="$1" key="$2" val="$3" line done=0 tmp old_umask
+    local file="$1" key="$2" val="$3" line done=0 tmp old_umask bad=0
     [[ "$val" != *$'\n'* ]] || ec_die "設定の値に改行は使えません（${key}）"
     tmp="$(dirname "$file")/.$(basename "$file").tmp.$$"
     old_umask="$(umask)"
     umask 077
-    if [ -f "$file" ]; then cp -p "$file" "$tmp"; fi
+    if [ -f "$file" ]; then cp -p "$file" "$tmp" 2> /dev/null || bad=1; fi
     {
         if [ -f "$file" ]; then
             while IFS= read -r line || [ -n "$line" ]; do
                 if [ "$done" -eq 0 ] && [[ "$line" == "$key="* ]]; then
-                    printf '%s=%s\n' "$key" "$val"
+                    printf '%s=%s\n' "$key" "$val" || bad=1
                     done=1
                 else
-                    printf '%s\n' "$line"
+                    printf '%s\n' "$line" || bad=1
                 fi
             done < "$file"
         fi
-        [ "$done" -eq 1 ] || printf '%s=%s\n' "$key" "$val"
-    } > "$tmp"
+        [ "$done" -eq 1 ] || printf '%s=%s\n' "$key" "$val" || bad=1
+    } 2> /dev/null > "$tmp" || bad=1
     umask "$old_umask"
-    mv -f "$tmp" "$file"
+    if [ "$bad" -eq 0 ] && mv -f "$tmp" "$file" 2> /dev/null; then return 0; fi
+    rm -f "$tmp" 2> /dev/null || true
+    printf '設定を書けませんでした（%s の %s。空きと権限を確かめてください）\n' "$file" "$key" >&2
+    return 1
 }
 
 ec_answer() { ec_kv_get "$EC_ANSWERS" "$1"; }
@@ -287,12 +291,12 @@ ec_env_get() {
     fi
     ec_kv_get "$EC_ENV_FILE" "$1"
 }
-# 新しい名前で書く。前の名前の行があれば、そこにも同じ値を書く（前の名前の行が無いサーバーには足さない）
+# 新しい名前で書く。前の名前の行があれば、そこにも同じ値を書く（前の名前の行が無いサーバーには足さない）。書けなければ 1
 ec_env_set() {
     local old
-    ec_kv_set "$EC_ENV_FILE" "$1" "$2"
+    ec_kv_set "$EC_ENV_FILE" "$1" "$2" || return 1
     if old="$(ec_env_old_name "$1")" && ec_kv_raw "$EC_ENV_FILE" "$old" > /dev/null; then
-        ec_kv_set "$EC_ENV_FILE" "$old" "$2"
+        ec_kv_set "$EC_ENV_FILE" "$old" "$2" || return 1
     fi
     return 0
 }
@@ -4767,6 +4771,22 @@ ec_set_admin_ips() {
     [ -z "$(ec_admin_ips_problem "$list")" ] || return 1
     ec_kv_set "$EC_ANSWERS" ADMIN_ALLOWED_IPS "$list" || return 1
     ec_env_set ADMIN_ALLOWED_IPS "$list" || return 1
+    ec_dc up -d --no-deps --force-recreate app > /dev/null 2>&1
+}
+
+# ---------- 管理画面の入口の形を替える（ADR 0119） ----------
+# restricted（既定）は管理画面のホストごと、決めた接続元（ADMIN_ALLOWED_IPS）からだけ。open はホストを誰でも開け、運営のアカウントだけ決めた接続元から。
+# 決まった 2 つの値だけを受け、答えと env に書いて、app を作り直す（admin-ips と同じ流れ）。値が違えば何も書かない
+ec_set_entrance() {
+    local form="$1"
+    case "$form" in
+        open | restricted) ;;
+        *) return 1 ;;
+    esac
+    ec_kv_set "$EC_ANSWERS" ADMIN_ENTRANCE "$form" || return 1
+    ec_env_set ADMIN_ENTRANCE "$form" || return 1
+    # 書けたかを読み直す（閉じたつもりで開いたまま、にしない）
+    [ "$(ec_env_get ADMIN_ENTRANCE 2> /dev/null || true)" = "$form" ] || return 1
     ec_dc up -d --no-deps --force-recreate app > /dev/null 2>&1
 }
 

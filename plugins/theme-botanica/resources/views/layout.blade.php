@@ -6,9 +6,11 @@
     {{-- 題・説明・canonical・OGP・構造化データは核の部品が出す（ADR 0061）。中はテーマの題で、検索に載せない画面（カート・注文など）で使う --}}
     <x-storefront::seo :seo="$seo">@yield('title', $shop->name)</x-storefront::seo>
     @yield('head')
-    @vite([$theme->stylesheet, $storefrontScript])
+    @vite([...$theme->stylesheets(), $storefrontScript])
     {{-- 店が選んだ色（核の部品。テーマの CSS の後に読む。ADR 0097） --}}
     <x-storefront::theme-style />
+    {{-- ページの移り変わり（核の部品。ふつうの画面でだけ CSS を読む。個人情報の画面・強さ none では何も出さない） --}}
+    <x-storefront::page-transition />
 </head>
 <body class="botanica" data-theme="botanica">
     {{-- デモの店の帯（核の部品。デモの店でだけ描く。ADR 0086） --}}
@@ -19,29 +21,16 @@
         <p class="botanica-announcement" data-test="announcement">{{ $announcement['text'] }}</p>
     @endif
 
-    <header class="botanica-header">
-        <p class="botanica-header-caption">Plants for everyday life.</p>
-        <a href="{{ route('storefront.home') }}" class="botanica-logo" data-test="shop-logo">{{ $shop->name }}</a>
-        <div class="botanica-tools">
-            <a href="{{ route('storefront.products') }}" aria-label="商品を検索" class="botanica-icon-link">@include('theme-botanica::partials.icon', ['name' => 'search'])</a>
-            {{-- 会員の入口（テーマ API 2 の $account。ログイン中はマイページ、ほかはログイン）。ご注文の確認は下の案内に --}}
-            <a href="{{ $account->url }}" aria-label="{{ $account->label }}" class="botanica-icon-link" @if ($account->current) aria-current="page" @endif data-test="account-link">@include('theme-botanica::partials.icon', ['name' => 'account'])</a>
-            <a href="{{ route('storefront.cart') }}" class="botanica-icon-link relative" aria-label="カート（{{ $cartCount }} 点）" data-test="cart-link" data-cart-link>
-                @include('theme-botanica::partials.icon', ['name' => 'bag'])
-                <span class="absolute top-0 right-0 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] text-on-accent {{ $cartCount > 0 ? '' : 'hidden' }}" aria-hidden="true" data-test="cart-count" data-cart-count>{{ $cartCount }}</span>
-            </a>
-        </div>
-    </header>
-    <nav aria-label="店内の案内" class="botanica-nav">
-        <a href="{{ route('storefront.home') }}">ホーム</a>
-        <a href="{{ route('storefront.products') }}">すべての商品</a>
-        <a href="{{ route('storefront.home') }}#new">新着</a>
-        {{-- 店の人が作った自由なページのうち、メニューに載せるもの（テーマ API 2 の $navPages。ADR 0039 区切り 3）。狭い画面でも同じ並びが折り返す --}}
-        @foreach ($navPages as $link)
-            <a href="{{ $link->url }}" @if ($link->current) aria-current="page" @endif data-test="nav-page">{{ $link->title }}</a>
-        @endforeach
-        <a href="{{ route('storefront.orders.lookup') }}">ご注文の確認</a>
-    </nav>
+    {{-- ヘッダー（セクション header。外枠が $sections から読むので sections/ に部品を置かない）。店の人が隠した・外したときは今までの形。
+         セクションの属性（data-section）は付けない（フッターと同じ。どの画面にも出るので、自由なページのプレビューにトップのセクションが混ざる）。
+         一言は、ヘッダーが無い・隠した・まだ何も入れていない（保存していない店の最初の並び）ときは今までの一言、ほかは店の人が入れたとおり（空なら出さない） --}}
+    @include('theme-botanica::partials.header', [
+        'pattern' => $sections->get('header')?->pattern ?? 'default',
+        'showSearch' => $sections->get('header')?->offsetGet('search') !== 'hide',
+        'showAccount' => $sections->get('header')?->offsetGet('account') !== 'hide',
+        'tagline' => $sections->get('header') === null || $sections->get('header')->isEmpty() ? 'Plants for everyday life.' : $sections->get('header')['tagline'],
+        'menu' => array_values(array_filter($sections->get('header')->items ?? [], static fn (array $item): bool => $item['label'] !== null && $item['url'] !== null)),
+    ])
 
     <main id="main">
         @yield('content')

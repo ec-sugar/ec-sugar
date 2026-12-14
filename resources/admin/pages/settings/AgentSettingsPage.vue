@@ -5,7 +5,7 @@ import { firstError, formatDate } from '../../format.js';
 import { crumbsFor, titleOf } from '../../navigation.js';
 import { helpLink } from '../../help/index.js';
 import { useOperation } from '../../operation.js';
-import { session } from '../../session.js';
+import { isOperatorOwner } from '../../access.js';
 import { canInTenant, onlyTenant, tenantDirectory, tenantName } from '../../tenants.js';
 import AppButton from '../../components/ui/AppButton.vue';
 import AppField from '../../components/ui/AppField.vue';
@@ -76,7 +76,8 @@ const customerChoice = computed({
 });
 
 const crumbs = computed(() => crumbsFor('settings-agents', props.tenant, tenantName(props.tenant)));
-const isOwner = computed(() => session.operator?.role === 'owner');
+// ほかのメンバーのアクセスキーも見えるのは運営のオーナーだけ（サーバーの AgentTokens::visibleTo の isOperatorOwner）
+const isOwner = computed(() => isOperatorOwner());
 // 選べる店（見られる店。今の店を先頭に）。1 つなら選ばせない
 const shops = computed(() => {
     const ids = Object.keys(tenantDirectory.names);

@@ -347,7 +347,7 @@ final class AgentOAuthGrants
     {
         $query = AgentOAuthGrant::query()->with('operator')->orderByDesc('created_at');
 
-        if ($operator->role !== 'owner') {
+        if (! $operator->isOperatorOwner()) {
             $query->where('operator_id', $operator->id);
         }
 

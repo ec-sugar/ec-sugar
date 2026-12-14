@@ -112,7 +112,9 @@ final class TenantPluginController
     private function presentPlugin(PluginDefinition $p, array $states): array
     {
         $app = $p->app();
-        $settings = $app->settings === [] ? null : $this->settings->forAdmin($p->name);
+        // 設定の項目はマニフェストの宣言と、通知を受ける App なら店への通知の種類ごとの切り替え（ADR 0115）
+        $specs = $this->registry->settingsOf($p->name);
+        $settings = $specs === [] ? null : $this->settings->forAdmin($p->name);
 
         return [
             'name' => $p->name,
@@ -134,7 +136,7 @@ final class TenantPluginController
                 'disclosure' => array_map(static fn (Disclosure $d): array => ['company' => $d->company, 'data' => $d->data, 'purpose' => $d->purpose, 'policy' => $d->policy], $app->disclosures),
             ],
             'settings' => $settings === null ? null : [
-                'schema' => array_map(static fn (SettingSpec $s): array => $s->toArray(), $app->settings),
+                'schema' => array_map(static fn (SettingSpec $s): array => $s->toArray(), $specs),
                 'values' => (object) $settings['values'],
                 'secrets' => (object) $settings['secrets'],
                 // 入れるべき項目がそろっているか（そろうまでショップでは動かない）

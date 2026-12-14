@@ -5,6 +5,8 @@
 // - スクロールで浮かぶ（[data-motion-reveal]。rich だけ）は IntersectionObserver＝画面に入ったかを知らせるブラウザの仕組み で見る。
 //   最初から見えている所は動かさず、まだ見えていない所だけを、この部品が data-motion-ready を付けてから隠す（JS が動かなければ全部見えたまま）
 // - スマホのメニュー（<details data-motion-menu>）は、開く動きを CSS が、閉じる動きをここが付ける（JS が無くても開け閉めできる）
+// - ページの移り変わり（View Transitions）は CSS（page-transition.css）が入れる。ここは rich のテーマで、押した札の写真に
+//   移る直前（pageswap）だけ名前を付け、商品の画面の 1 枚目の写真へつなぐ
 //
 // 店頭の CSP と Trusted Types のまま動くように、HTML の文字列は差し込まず、style は CSSOM（要素の style の項目）でだけ触る。
 import './motion.css';
@@ -240,5 +242,79 @@ function wireMenus() {
     }
 }
 
+// ページの移り変わり（page-transition.css が入れる）: しっかり（rich）のテーマだけ、押した商品の札の写真から次の商品の画面の
+// 1 枚目の写真へつなぐ。名前（view-transition-name）は移る直前（pageswap）に CSSOM で付け、戻る（前の画面の保存から戻った）時に外す。
+// 移り変わりが無い時（個人情報の画面へ移る・動きを減らす設定・対応していないブラウザ）は event.viewTransition が無いので何もしない
+const PHOTO_NAME = 'sugar-product-photo';
+
+function visible(element) {
+    const box = element.getBoundingClientRect();
+
+    return box.width > 0 && box.bottom > 0 && box.right > 0 && box.top < (window.innerHeight || root.clientHeight) && box.left < (window.innerWidth || root.clientWidth);
+}
+
+function samePage(a, b) {
+    try {
+        const one = new URL(a, location.href);
+        const two = new URL(b, location.href);
+
+        return one.origin === two.origin && one.pathname === two.pathname;
+    } catch {
+        return false;
+    }
+}
+
+function wirePageSwap() {
+    if (!('onpageswap' in window)) {
+        return;
+    }
+
+    let pressed = null;
+    const named = new Set();
+    const name = (element, value) => {
+        element.style.setProperty('view-transition-name', value);
+        named.add(element);
+    };
+
+    document.addEventListener('click', (event) => {
+        pressed = event.target instanceof Element ? event.target.closest('a[data-motion-card]') : null;
+    }, { capture: true });
+
+    window.addEventListener('pageswap', (event) => {
+        if (!event.viewTransition || motionLevel() !== 'rich') {
+            return;
+        }
+
+        const to = event.activation?.entry?.url;
+        const photo = pressed && to && samePage(pressed.href, to) ? pressed.querySelector('img') : null;
+        const card = photo && visible(photo) ? photo : null;
+
+        // この画面の 1 枚目の写真（商品の画面。CSS が名前を付ける）は、見えていない時と、札の写真につなぐ時に外す
+        // （画面の外から写真が飛んでこないように。同じ名前が 2 つあると移り変わりごと止まる）
+        for (const first of document.querySelectorAll('[data-photo-slider] [data-photo-slider-slide]:first-child img')) {
+            if (card || !visible(first)) {
+                name(first, 'none');
+            }
+        }
+
+        if (card) {
+            name(card, PHOTO_NAME);
+        }
+    });
+
+    // 戻る・進むで、この画面が保存（bfcache）から戻った時は、付けた名前を外す
+    window.addEventListener('pageshow', (event) => {
+        if (event.persisted) {
+            for (const element of named) {
+                element.style.removeProperty('view-transition-name');
+            }
+
+            named.clear();
+            pressed = null;
+        }
+    });
+}
+
 wireReveal();
 wireMenus();
+wirePageSwap();

@@ -17,6 +17,7 @@ use App\Core\Theme\Models\ThemeVersion;
 use App\Core\Theme\Services\ThemeContentService;
 use App\Core\Theme\ThemeDefinition;
 use App\Core\Theme\ThemeRegistry;
+use App\Storefront\View\StorefrontView;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -60,13 +61,18 @@ final class FashionThemeTest extends TestCase
         $theme = app(ThemeRegistry::class)->get('fashion');
         $this->assertSame(2, $theme->themeApi);
         $this->assertSame('plugins/theme-fashion/resources/css/theme.css', $theme->stylesheet);
-        $this->assertSame(['announcement', 'hero', 'categories', 'new_arrivals', 'looks', 'seasonal', 'favorites', 'promises'], array_keys($theme->sections->sections ?? []));
+        $this->assertSame(['announcement', 'header', 'hero', 'categories', 'new_arrivals', 'looks', 'seasonal', 'favorites', 'promises'], array_keys($theme->sections->sections ?? []));
         // 並びの形（ADR 0039 区切り 4）: トップの最初の並びは今までのトップと同じ順、自由なページの雛形も持つ
-        $this->assertSame(['announcement', 'hero', 'categories', 'new_arrivals', 'looks', 'seasonal', 'favorites', 'promises'], array_column($theme->schema()->page('home')->default ?? [], 'type'));
+        $this->assertSame(['announcement', 'header', 'hero', 'categories', 'new_arrivals', 'looks', 'seasonal', 'favorites', 'promises'], array_column($theme->schema()->page('home')->default ?? [], 'type'));
         $this->assertFalse($theme->schema()->page('home')?->fixed);
         $this->assertSame([['type' => 'basic_text', 'pattern' => 'left']], $theme->schema()->page('page-01jbx00000000000000000000a')?->default);
-        foreach (['layout', 'home', 'page', 'products', 'product', 'cart', 'checkout', 'checkout-confirm', 'checkout-complete', 'order-lookup', 'order', 'legal', 'error'] as $page) {
+        foreach (['layout', 'home', 'page', 'products', 'product', 'error'] as $page) {
             $this->assertTrue(view()->exists($theme->view($page)), $page);
+        }
+        // 購入まわりは核の画面で描く（写しを持たない。ADR 0028 の 4）
+        foreach (['cart', 'checkout', 'checkout-confirm', 'checkout-complete', 'order-lookup', 'order', 'legal'] as $page) {
+            $this->assertFalse(view()->exists($theme->view($page)), $page);
+            $this->assertSame("storefront.{$page}", StorefrontView::viewFor($theme, $page), $page);
         }
 
         // composer の記録（プラグインの一覧が読む）も同じバージョン

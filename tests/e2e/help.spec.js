@@ -127,7 +127,9 @@ test('各画面の「説明を見る」から、その画面の説明の節へ�
         'settings-consent': `/tenants/${tenant.id}/settings/consent`,
         'settings-basic': `/tenants/${tenant.id}/settings/basic`,
         'settings-agents': `/tenants/${tenant.id}/settings/agents`,
+        'settings-members': `/tenants/${tenant.id}/settings/members`,
         'agent-proposals': `/tenants/${tenant.id}/agent-proposals`,
+        tenants: '/tenants',
         members: '/members',
         passkeys: '/passkeys',
     };

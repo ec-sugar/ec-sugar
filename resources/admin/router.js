@@ -4,10 +4,12 @@ import { session, refreshSession } from './session.js';
 import { loadTenantNames, rememberTenant } from './tenants.js';
 import LoginPage from './pages/LoginPage.vue';
 import EnrollPage from './pages/EnrollPage.vue';
+import InvitePage from './pages/InvitePage.vue';
 import RecoverPage from './pages/RecoverPage.vue';
 import RecoverEmailPage from './pages/RecoverEmailPage.vue';
 import PasskeysPage from './pages/PasskeysPage.vue';
 import OAuthConsentPage from './pages/OAuthConsentPage.vue';
+import SignupPage from './pages/SignupPage.vue';
 import TenantsPage from './pages/TenantsPage.vue';
 import TenantPage from './pages/TenantPage.vue';
 import ListingsPage from './pages/ListingsPage.vue';
@@ -17,6 +19,7 @@ import PrivacySettingsPage from './pages/settings/PrivacySettingsPage.vue';
 import OrderTermsSettingsPage from './pages/settings/OrderTermsSettingsPage.vue';
 import PaymentSettingsPage from './pages/settings/PaymentSettingsPage.vue';
 import BasicSettingsPage from './pages/settings/BasicSettingsPage.vue';
+import ShopMembersPage from './pages/settings/ShopMembersPage.vue';
 import RecordsSettingsPage from './pages/settings/RecordsSettingsPage.vue';
 import MailSettingsPage from './pages/settings/MailSettingsPage.vue';
 import ShippingSettingsPage from './pages/settings/ShippingSettingsPage.vue';
@@ -69,7 +72,7 @@ async function openHome() {
 
         if (meta.total === 1 && tenants.length === 1) {
             const [tenant] = tenants;
-            rememberTenant(tenant.id, tenant.name, tenant.storefront_url, tenant.level);
+            rememberTenant(tenant.id, tenant.name, tenant.storefront_url, tenant.level, tenant.shop_owner === true);
 
             return { name: 'tenant', params: { tenant: tenant.id }, replace: true };
         }
@@ -86,6 +89,10 @@ export const router = createRouter({
         { path: '/', name: 'home', component: TenantsPage, beforeEnter: openHome },
         { path: '/login', name: 'login', component: LoginPage, meta: { guest: true, bare: true } },
         { path: '/enroll', name: 'enroll', component: EnrollPage, meta: { public: true, bare: true } },
+        // 店の人の招待を受ける（ADR 0116）。メールのリンク（/invite#トークン）から。ログインしていなくても開ける
+        { path: '/invite', name: 'invite', component: InvitePage, meta: { public: true, bare: true } },
+        // ショップの申し込み（ADR 0118）。誰でも開ける。ボットの確認を許す CSP は殻が付けるので、外からは文書ごと読み込んで入る（出る時も読み直す。下の beforeEach）
+        { path: '/signup', name: 'signup', component: SignupPage, meta: { public: true, bare: true } },
         { path: '/recover', name: 'recover', component: RecoverPage, meta: { guest: true, bare: true } },
         { path: '/recover/email', name: 'recover-email', component: RecoverEmailPage, meta: { guest: true, bare: true } },
         { path: '/passkeys', name: 'passkeys', component: PasskeysPage },
@@ -189,6 +196,13 @@ export const router = createRouter({
             path: '/tenants/:tenant([a-z0-9][a-z0-9_-]{0,62})/settings/basic',
             name: 'settings-basic',
             component: BasicSettingsPage,
+            props: true,
+        },
+        {
+            // 店のメンバー（ADR 0116）。この店の店のオーナーだけ（API が RequireShopOwner で断る）
+            path: '/tenants/:tenant([a-z0-9][a-z0-9_-]{0,62})/settings/members',
+            name: 'settings-members',
+            component: ShopMembersPage,
             props: true,
         },
         {
@@ -388,7 +402,15 @@ export const router = createRouter({
     ],
 });
 
-router.beforeEach(async (to) => {
+router.beforeEach(async (to, from) => {
+    // 申し込みの画面から出る時は、文書ごと読み直す（ADR 0118）。申し込みの殻だけ、ボットの確認のために CSP を緩めて
+    // 外のスクリプトを読み込んでいる。SPA のまま移ると、その文書がログインの後の管理画面にまで残る
+    if (from.name === 'signup' && to.name !== 'signup') {
+        window.location.assign(to.fullPath);
+
+        return false;
+    }
+
     if (!session.checked) {
         await refreshSession();
     }

@@ -27,7 +27,7 @@
                 <p class="sugar-product__kicker">{{ $section['kicker'] }}</p>
             @endif
             <h2 class="sugar-product__title"><a href="{{ $section['product']->url }}">{{ $section['product']->card->title }}</a></h2>
-            <p class="sugar-product__price"><span data-variant-price>{{ $section['product']->card->priceLabel() }}</span> <span class="sugar-product__tax">税込</span></p>
+            <p class="sugar-product__price"><span data-variant-price>{{ $section['product']->card->priceLabel() }}</span>@unless ($section['product']->card->priceHidden) <span class="sugar-product__tax">税込</span>@endunless</p>
             <p class="sugar-product__availability" data-variant-availability @if ($section['product']->card->availability === 'sold_out') data-sold-out @endif>
                 {{-- 在庫の具合の文（予約の商品は「予約商品（11月20日ごろ発送）」。ADR 0073） --}}
                 {{ $section['product']->card->availabilityLabel() }}
@@ -36,7 +36,10 @@
                 <p class="sugar-product__body">{{ $section['body'] ?? $section['product']->card->summary }}</p>
             @endif
 
-            @if ($section['product']->maxQuantity > 0)
+            @if ($section['product']->card->priceHidden)
+                {{-- 値段を隠す相手（店まるごと卸の店。ADR 0114）には、カートのボタンの代わりに案内 --}}
+                <x-storefront::price-gate :product="$section['product']" />
+            @elseif ($section['product']->maxQuantity > 0)
                 <form method="post" action="{{ route('storefront.cart.add') }}" class="sugar-product__form" data-cart-form data-cart-page="{{ route('storefront.cart') }}">
                     @csrf
                     <input type="hidden" name="listing_id" value="{{ $section['product']->card->id }}">

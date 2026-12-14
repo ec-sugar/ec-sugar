@@ -6,6 +6,7 @@ namespace App\Admin\Http\Controllers\Auth;
 
 use App\Admin\Http\Middleware\EnsureOperatorIsActive;
 use App\Admin\Models\Operator;
+use App\Admin\Services\AdminEntrance;
 use App\Admin\Services\AuditLog;
 use App\Admin\Services\OperatorEmailRecovery;
 use App\Admin\Services\OperatorSecurityNotices;
@@ -49,6 +50,14 @@ final class LoginController
 
         if (! $operator instanceof Operator || ! $operator->isActive()) {
             $this->audit->record('operator.login_failed', $operator instanceof Operator ? $operator : null, ['reason' => 'disabled'], ip: $request->ip());
+
+            throw ValidationException::withMessages(['credential' => 'このアカウントではログインできません。']);
+        }
+
+        // 運営のアカウントは、決めた接続元からしか入れない（入口を開いた形でも。ADR 0119）。答えは止めたアカウントの時と同じ
+        if (! AdminEntrance::allows($operator, $request->ip())) {
+            $this->audit->record('operator.login_failed', $operator, ['reason' => 'source'], ip: $request->ip());
+            app(OperatorSecurityNotices::class)->blockedOutside($operator, OperatorSecurityNotices::WHAT_PASSKEY);
 
             throw ValidationException::withMessages(['credential' => 'このアカウントではログインできません。']);
         }

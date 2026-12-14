@@ -7,6 +7,7 @@ import { helpLink } from '../help/index.js';
 import { formatDate } from '../format.js';
 import { useOperation } from '../operation.js';
 import { session } from '../session.js';
+import { isOperatorOwner } from '../access.js';
 import SinglePasskeyNotice from '../components/SinglePasskeyNotice.vue';
 import AppButton from '../components/ui/AppButton.vue';
 import AppField from '../components/ui/AppField.vue';
@@ -100,7 +101,7 @@ function endOthers() {
         <template v-else-if="passkeys !== null">
             <SinglePasskeyNotice
                 v-if="passkeys.length === 1"
-                :owner="session.operator?.role === 'owner'"
+                :owner="isOperatorOwner()"
                 :synced="passkeys.some((passkey) => passkey.synced)"
                 data-test="single-passkey"
             />

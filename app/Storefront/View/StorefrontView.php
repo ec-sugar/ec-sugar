@@ -55,6 +55,19 @@ final class StorefrontView
         'checkout-complete' => PageKind::Purchase,
     ];
 
+    /**
+     * テーマが持たなくてよい画面（ADR 0028 の 4）。テーマに同じ名前の画面があればそれで（上書き）、無ければ核の既定の画面
+     * `storefront.<名前>` で描く。購入まわり（カート・注文の入力・確認・受け付け・ご注文の確認と状況）と特定商取引法に基づく表記は
+     * 公式テーマ 4 つが写しを持っていたのを核の 1 枚にした。自由なページ・プライバシーポリシー・準備中は前から任意。
+     * テーマが必ず持つ画面は、外枠（layout）・トップ（home）・一覧（products）・詳細（product）・エラー（error）だけ
+     *
+     * @var list<string>
+     */
+    public const array CORE_PAGES = [
+        'cart', 'checkout', 'checkout-confirm', 'checkout-complete', 'order-lookup', 'order', 'legal',
+        'page', 'privacy', 'password',
+    ];
+
     public function __construct(
         private readonly ThemeRegistry $themes,
         private readonly ShopSettingsService $settings,
@@ -69,6 +82,25 @@ final class StorefrontView
     public static function kindOf(string $page): PageKind
     {
         return self::PAGE_KINDS[$page] ?? PageKind::Private;
+    }
+
+    /**
+     * 画面を描く Blade の名前。テーマが持てばテーマの画面、核の既定の画面がある名前（CORE_PAGES）でテーマが持たなければ核の画面。
+     * 子テーマは子 → 親 → 核の順に探す（ThemeViews が子の名前空間に親のフォルダを重ねる）
+     */
+    public static function viewFor(ThemeDefinition $theme, string $page): string
+    {
+        $view = $theme->view($page);
+
+        return in_array($page, self::CORE_PAGES, true) && ! self::exists($theme, $view) ? "storefront.{$page}" : $view;
+    }
+
+    /**
+     * テーマで描く時にその画面があるか（子テーマなら親のフォルダも探す）
+     */
+    private static function exists(ThemeDefinition $theme, string $view): bool
+    {
+        return ThemeViews::within($theme, static fn (): bool => view()->exists($view));
     }
 
     private function cartCount(): int
@@ -124,7 +156,7 @@ final class StorefrontView
         // 検索と共有の見え方（ADR 0061）。載せる画面（トップ・商品・一覧・特商法の表記）だけ核が題と説明を決め、ほかは載せない
         $seo = $this->seo->forPage($page, $data, $status, (string) $tenant->getAttribute('name'));
 
-        return $this->respond($theme->view($page), $tenant, $theme, $kind, $kind === PageKind::Purchase ? $purchase : null, $data, $status, sectionPage: $page === 'home' ? 'home' : null, seo: $seo);
+        return $this->respond(self::viewFor($theme, $page), $tenant, $theme, $kind, $kind === PageKind::Purchase ? $purchase : null, $data, $status, sectionPage: $page === 'home' ? 'home' : null, seo: $seo);
     }
 
     /**
@@ -148,7 +180,7 @@ final class StorefrontView
     {
         $tenant = Tenant::current();
         $theme = $this->themes->forTenant($tenant);
-        $view = view()->exists($theme->view('privacy')) ? $theme->view('privacy') : 'storefront.privacy';
+        $view = self::viewFor($theme, 'privacy');
         $seo = $this->seo->forPage('privacy', [], 200, (string) $tenant->getAttribute('name'));
 
         return $this->respond($view, $tenant, $theme, self::kindOf('privacy'), null, ['privacy' => $privacy], 200, seo: $seo);
@@ -159,7 +191,7 @@ final class StorefrontView
      */
     public static function freePageView(ThemeDefinition $theme): string
     {
-        return view()->exists($theme->view('page')) ? $theme->view('page') : 'storefront.page';
+        return self::viewFor($theme, 'page');
     }
 
     /**
@@ -209,7 +241,7 @@ final class StorefrontView
 
         $tenant = Tenant::current();
         $theme = $this->themes->forTenant($tenant);
-        $view = view()->exists($theme->view($page)) ? $theme->view($page) : $fallback;
+        $view = self::exists($theme, $theme->view($page)) ? $theme->view($page) : $fallback;
 
         if (! $preview) {
             return $this->respond($view, $tenant, $theme, PageKind::General, null, $data, 200, seo: $seo);
@@ -231,7 +263,7 @@ final class StorefrontView
     {
         $tenant = Tenant::current();
         $theme = $this->themes->forTenant($tenant);
-        $view = view()->exists($theme->view('password')) ? $theme->view('password') : 'storefront.password';
+        $view = self::viewFor($theme, 'password');
 
         // メニューのページも渡さない（準備中の店の中を見せない）
         return $this->respond($view, $tenant, $theme, PageKind::Private, null, [], 200, menu: false);
@@ -315,6 +347,16 @@ final class StorefrontView
      */
     private function respond(string $view, Tenant $tenant, ThemeDefinition $theme, PageKind $kind, ?PurchaseData $purchase, array $data, int $status, bool $preview = false, ?string $sectionPage = null, ?string $editor = null, ?ShopPage $freePage = null, bool $menu = true, ?string $trial = null, ?SeoMeta $seo = null, ?string $style = null): Response
     {
+        // 子テーマで描く間だけ、子と親の名前空間に子のフォルダを先に重ねる（区画の部品を探すのも、Blade を描き終えるのもこの中。
+        // 応答を作る時に描き終わる）。描き終えたら戻すので、同じ処理で親のテーマを描いても子の画面は混ざらない
+        return ThemeViews::within($theme, fn (): Response => $this->draw($view, $tenant, $theme, $kind, $purchase, $data, $status, $preview, $sectionPage, $editor, $freePage, $menu, $trial, $seo, $style));
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function draw(string $view, Tenant $tenant, ThemeDefinition $theme, PageKind $kind, ?PurchaseData $purchase, array $data, int $status, bool $preview, ?string $sectionPage, ?string $editor, ?ShopPage $freePage, bool $menu, ?string $trial, ?SeoMeta $seo, ?string $style): Response
+    {
         $shop = $this->shop($tenant);
         // 個人情報の画面の印（NavigationOnly。ADR 0088）の経路は、どの画面の名前で描いても App を差し込まない
         // （画面の鍵〔PageKey〕はこの画面にだけ書くので、タグの JavaScript と同じ画面に置かない）
@@ -344,6 +386,9 @@ final class StorefrontView
         // 核の部品 <x-storefront::theme-style /> が要求から読む
         $themeStyle = ThemeStyleView::of(ThemeStyleView::sheet($this->content, $theme, draft: $editor !== null), $editor !== null ? $style : null);
         request()->attributes->set(ThemeStyleView::class, $themeStyle);
+        // ページの移り変わりは、ふつうの画面だけ（個人情報の画面・プレビュー・強さ none では入れない）。
+        // 核の部品 <x-storefront::page-transition /> が要求から読む。上で個人情報の画面の印の経路を Private にした後の種類で決める
+        PageTransition::remember($kind, $theme, $preview);
 
         return response()
             ->view($view, [

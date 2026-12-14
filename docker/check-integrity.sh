@@ -607,6 +607,7 @@ want_rec='cmd_update:always service code compose tools units settings-new
 cmd_rollback:always service code compose env:EC_SUGAR_IMAGE
 cmd_restore:if-ok settings compose service-config
 cmd_admin_ips:if-ok env:ADMIN_ALLOWED_IPS answers:ADMIN_ALLOWED_IPS
+cmd_entrance:if-ok env:ADMIN_ENTRANCE answers:ADMIN_ENTRANCE
 cmd_shops:if-ok settings tunnel
 trust_add:if-ok trust
 trust_remove:if-ok trust
@@ -616,7 +617,7 @@ while IFS=: read -r fn want; do
     awk -v f="$fn" -v w="ec_integrity_record $want" '$0 ~ "^"f"\\(\\) \\{" {inblk = 1} inblk && index($0, w) {found = 1} inblk && /^}/ {inblk = 0} END {exit found ? 0 : 1}' deploy/ec-sugar ||
         ng "$fn がそのコマンドの書いた分だけを控え直していない（ec_integrity_record ${want}）"
 done <<< "$want_rec"
-ok "控え直すコマンドは、それぞれ作り直した分だけを渡す（update・rollback・restore・admin-ips・shops・trust・install-units・record）"
+ok "控え直すコマンドは、それぞれ作り直した分だけを渡す（update・rollback・restore・admin-ips・entrance・shops・trust・install-units・record）"
 awk '/^cmd_install_units\(\) \{/ {inblk = 1} inblk && /ec_lock/ {found = 1} inblk && /^}/ {inblk = 0} END {exit found ? 0 : 1}' deploy/ec-sugar &&
     grep -q 'EC_SUGAR_LOCK_HELD=1 EC_SUGAR_INTEGRITY_RECORD=skip "\$EC_BIN" install-units' deploy/ec-sugar &&
     ok "install-units を手で流すと錠を取る（更新の中からは錠を持ったまま）" || ng "install-units が錠を取らない"

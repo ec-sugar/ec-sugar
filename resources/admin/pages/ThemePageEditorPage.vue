@@ -4,8 +4,11 @@ import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router';
 import { api, ApiError, describe } from '../api.js';
 import { flatten } from '../categories.js';
 import { errorsOf } from '../format.js';
+import { copyLayoutIds, insertAt, LISTS, locate, split, startOf, trialAt } from '../pageFrame.js';
+import { fromExample, toLocal, toSent, withIds } from '../pageSections.js';
 import { canInTenant, storefrontUrl, tenantName } from '../tenants.js';
 import AddSectionPicker from '../components/sections/AddSectionPicker.vue';
+import LayoutFrame from '../components/sections/LayoutFrame.vue';
 import PagePreview from '../components/sections/PagePreview.vue';
 import PageSectionList from '../components/sections/PageSectionList.vue';
 import RebuildFromTemplate from '../components/sections/RebuildFromTemplate.vue';
@@ -38,6 +41,8 @@ import StatusBadge from '../components/ui/StatusBadge.vue';
 // - 左の欄の上に「セクション」「見た目」の札（ADR 0097。見た目を宣言したテーマだけ）。見た目（色の組・主な色・字の組・角の丸み）は変えて少し待つと
 //   下書きに保存し（PUT …/themes/{テーマ}/style/draft。セクションの保存と同じ順番待ちで、改訂を順に進める）、プレビューの CSS だけを読み直させる（ページは読み直さない）。
 //   リンクの期限が近ければ枠ごと読み直す。読みにくいかもしれない組み合わせはサーバーの通知を出す（止めない）。公開はセクションといっしょ（バージョンごと）
+// - 「全部の画面」の枠（どの画面にも出るお知らせバナー・フッターなど。pageFrame.js）を一覧の上と下に固定する（並べ替え・削除なし）。
+//   自由なページでも出し、直した値はトップの並びの区画として同じ保存（layout。変えた時だけ）で同じ改訂に入る
 const props = defineProps({
     tenant: { type: String, required: true },
     page: { type: String, required: true },
@@ -50,9 +55,12 @@ const RENEW_BEFORE_MS = 3 * 60 * 1000;
 
 const loaded = ref(null);
 const loadError = ref(null);
+// 本文のセクションと、「全部の画面」の枠の上と下。snapshot は保存した形（本文の並びと枠の JSON）
 const sections = ref([]);
+const frameTop = ref([]);
+const frameBottom = ref([]);
 const selection = ref({ key: null, block: null });
-const snapshot = ref('');
+const snapshot = ref({ sections: '', layout: '' });
 const context = ref({ media: [], categories: [], listings: [], mediaBase: '', htmlBase: '' });
 const errors = ref({});
 const error = ref(null);
@@ -71,7 +79,6 @@ const lookErrors = ref({});
 const lookSignal = ref(null);
 const tab = ref('sections');
 const tabs = [{ value: 'sections', label: 'セクション' }, { value: 'look', label: '見た目' }];
-let serial = 0;
 let timer = null;
 let lookTimer = null;
 
@@ -82,8 +89,12 @@ const free = computed(() => loaded.value?.page.free === true);
 const canEdit = computed(() => canInTenant(props.tenant, 'operate'));
 const fixed = computed(() => loaded.value?.page.fixed === true);
 const schema = computed(() => loaded.value?.schema ?? {});
-const selectedIndex = computed(() => sections.value.findIndex((s) => s.key === selection.value.key));
-const selected = computed(() => sections.value[selectedIndex.value] ?? null);
+const lists = computed(() => ({ top: frameTop.value, body: sections.value, bottom: frameBottom.value }));
+// 選んでいるセクションの場所（{ list, index, base, at }）
+const place = computed(() => locate(lists.value, selection.value.key, free.value));
+const selected = computed(() => (place.value ? lists.value[place.value.list][place.value.index] : null));
+// 本文の「＋ セクションを追加」に出す種類（枠のセクションは枠の中で足す）
+const bodyTypes = computed(() => (loaded.value?.page.types ?? []).filter((type) => !schema.value[type]?.layout));
 // 自由なページは公開しているときだけ、そのページを開く（下書きのページはショップでは見つからない）
 const shopUrl = computed(() => {
     const shopPage = loaded.value?.shop_page;
@@ -92,42 +103,22 @@ const shopUrl = computed(() => {
 });
 const devices = [{ value: 'desktop', label: 'パソコン' }, { value: 'mobile', label: 'スマホ' }];
 
-const emptyValues = (fields) => Object.fromEntries(Object.entries(fields ?? {}).map(([key, field]) => [key, field.type === 'categories' ? [] : null]));
-
-// サーバーのセクションを、編集の形（欄をそろえ、並べ替えのための鍵を付ける）に
-function local(section) {
-    const spec = schema.value[section.type] ?? { fields: {}, blocks: {} };
-
-    return {
-        key: section.id ?? `new-${++serial}`,
-        id: section.id ?? null,
-        type: section.type,
-        pattern: section.pattern,
-        hidden: section.hidden ?? false,
-        values: { ...emptyValues(spec.fields), ...(section.values ?? {}) },
-        items: (section.items ?? []).map((item) => ({ ...item })),
-        blocks: (section.blocks ?? []).map((block) => ({
-            key: `block-${++serial}`,
-            type: block.type,
-            values: { ...emptyValues(spec.blocks?.[block.type]?.fields), ...(block.values ?? {}) },
-        })),
-    };
-}
-
-// 送る形（鍵は送らない。ID の無いセクションは足したセクション）
+// トップは枠も本文も 1 つの並び（上の枠・本文・下の枠）、自由なページは本文と枠（layout）を分けて
 function payload() {
-    return sections.value.map((s) => ({
-        ...(s.id ? { id: s.id } : {}),
-        type: s.type,
-        pattern: s.pattern,
-        hidden: s.hidden,
-        values: s.values,
-        items: s.items,
-        blocks: s.blocks.map((b) => ({ type: b.type, values: b.values })),
-    }));
+    const body = toSent(sections.value);
+
+    return free.value
+        ? { sections: body, layout: toSent([...frameTop.value, ...frameBottom.value]) }
+        : { sections: [...toSent(frameTop.value), ...body, ...toSent(frameBottom.value)], layout: null };
 }
 
-const dirty = computed(() => loaded.value !== null && JSON.stringify(payload()) !== snapshot.value);
+const parts = (sent) => ({ sections: JSON.stringify(sent.sections), layout: JSON.stringify(sent.layout) });
+const dirty = computed(() => {
+    if (loaded.value === null) return false;
+    const now = parts(payload());
+
+    return now.sections !== snapshot.value.sections || now.layout !== snapshot.value.layout;
+});
 const lookDirty = computed(() => look.value?.declaration != null && JSON.stringify(look.value.values) !== look.value.saved);
 
 const state = computed(() => {
@@ -144,10 +135,16 @@ const state = computed(() => {
 
 function fill(data) {
     loaded.value = data;
-    const keep = selectedIndex.value;
-    sections.value = data.sections.map(local);
-    snapshot.value = JSON.stringify(payload());
-    const next = sections.value[Math.max(0, Math.min(keep, sections.value.length - 1))] ?? null;
+    const keep = selection.value.key;
+    const all = data.page.free ? { ...split(data.layout ?? [], data.schema), body: data.sections } : split(data.sections, data.schema);
+    const local = (section) => toLocal(section, data.schema);
+    frameTop.value = all.top.map(local);
+    sections.value = all.body.map(local);
+    frameBottom.value = all.bottom.map(local);
+    snapshot.value = parts(payload());
+    // 選んでいたセクションが残っていればそのまま、無ければ一覧のいちばん上（自由なページは本文のいちばん上）
+    const rows = (data.page.free ? ['body', 'top', 'bottom'] : LISTS).flatMap((list) => lists.value[list]);
+    const next = rows.find((s) => s.key === keep) ?? rows[0] ?? null;
     selection.value = { key: next?.key ?? null, block: null };
 }
 
@@ -244,21 +241,29 @@ async function send() {
         return;
     }
 
-    const sent = payload();
-    const keys = sections.value.map((s) => s.key);
+    // 送る時点の値をコピーする（payload は欄の値をそのまま持つので、送っている間に打った値まで保存済みに数えていた）。枠は変えた時だけ送る
+    const sent = JSON.parse(JSON.stringify(payload()));
+    const withLayout = free.value && parts(sent).layout !== snapshot.value.layout;
+    const rows = free.value ? sections.value : [...frameTop.value, ...sections.value, ...frameBottom.value];
+    const keys = rows.map((s) => s.key);
+    const frameRows = [...frameTop.value, ...frameBottom.value];
     const version = loaded.value.version;
     saving.value = true;
     saveFailed.value = false;
 
     try {
-        const data = await api('PUT', `${pageApi.value}/draft`, { version_id: version?.id ?? null, revision: version?.revision ?? 0, sections: sent });
+        const data = await api('PUT', `${pageApi.value}/draft`, { version_id: version?.id ?? null, revision: version?.revision ?? 0, sections: sent.sections, ...(withLayout ? { layout: sent.layout } : {}) });
         loaded.value = { ...loaded.value, version: data.version };
         data.sections.forEach((saved, i) => {
-            const section = sections.value.find((s) => s.key === keys[i]);
+            const section = rows.find((s) => s.key === keys[i]);
             if (section && !section.id) section.id = saved.id;
         });
-        // 保存した形を覚える（payload と同じく id を先頭に。送った後に変えていなければ「保存していない変更」は無くなる）
-        snapshot.value = JSON.stringify(sent.map(({ id, ...rest }, i) => ({ id: data.sections[i]?.id ?? id, ...rest })));
+        if (withLayout) copyLayoutIds(frameRows, data.layout ?? []);
+        // 保存した形を覚える（送った後に変えていなければ「保存していない変更」は無くなる）
+        snapshot.value = {
+            sections: JSON.stringify(withIds(sent.sections, data.sections.map((s) => s.id))),
+            layout: withLayout ? JSON.stringify(withIds(sent.layout, frameRows.map((s) => s.id))) : snapshot.value.layout,
+        };
         errors.value = {};
         error.value = null;
         await refreshPreview();
@@ -454,43 +459,38 @@ async function applyTemplate(name) {
     }
 }
 
-// セクションを足す（選んでいるセクションの後ろへ。何も選んでいなければ最後へ）。
-// テーマが見本（example・example_blocks）を宣言していれば、その値とブロックを入れて出す（写しにして、見本そのものは変えない）
+// セクションを足す（選んでいるセクションの後ろへ。何も選んでいなければ最後へ。見本の値を入れて。pageSections.js）
 function addSection({ type, pattern }) {
-    const spec = schema.value[type] ?? {};
-    const example = JSON.parse(JSON.stringify({ values: spec.example?.values ?? {}, items: spec.example?.items ?? [], blocks: spec.example_blocks ?? [] }));
-    const section = local({ type, pattern, hidden: false, ...example });
-    const at = selectedIndex.value < 0 ? sections.value.length : selectedIndex.value + 1;
+    const section = fromExample(type, pattern, schema.value);
     const next = [...sections.value];
-    next.splice(at, 0, section);
+    next.splice(insertAt(place.value, sections.value), 0, section);
     sections.value = next;
     selection.value = { key: section.key, block: null };
 }
 
+// 「全部の画面」の枠に足す（上の枠は最後へ、下の枠も最後へ）
+function addLayout({ type, pattern }) {
+    const section = fromExample(type, pattern, schema.value);
+    const frame = schema.value[type]?.layout === 'bottom' ? frameBottom : frameTop;
+    frame.value = [...frame.value, section];
+    selection.value = { key: section.key, block: null };
+}
+
+// 本文のセクションだけ（枠のセクションは消さない）
 function removeSelected() {
-    const index = selectedIndex.value;
+    const index = place.value.index;
     sections.value = sections.value.filter((_, i) => i !== index);
     const next = sections.value[Math.min(index, sections.value.length - 1)] ?? null;
     selection.value = { key: next?.key ?? null, block: null };
 }
 
-// セクションの試し見。「＋ セクションを足す」で指した種類とパターンを、足す位置（選んでいるセクションの後ろ）に仮に出す。
-// 枠の中には保存してあるセクションしか無いので、位置は「前にあるセクションの ID（近い順）」と「後ろにあるセクションの ID（近い順）」で伝える（隠したセクション・まだ保存していないセクションは枠の中に無いので、枠の中の部品が見つかるものを使う）
+// セクションの試し見。「＋ セクションを足す」で指した種類とパターンを、足す位置（選んでいるセクションの後ろ）に仮に出す（pageFrame.js の trialAt）
 const trying = ref(null);
-const trial = computed(() => {
-    if (trying.value === null) {
-        return null;
-    }
-
-    const at = selectedIndex.value < 0 ? sections.value.length : selectedIndex.value + 1;
-    const ids = (list) => list.filter((s) => s.id && !s.hidden).map((s) => s.id);
-
-    return { ...trying.value, after: ids(sections.value.slice(0, at)).reverse(), before: ids(sections.value.slice(at)) };
-});
+const trial = computed(() => (trying.value === null ? null : trialAt(trying.value, place.value, sections.value)));
 
 // プレビューで押したセクションを選ぶ
 function selectFromPreview(id) {
-    const section = sections.value.find((s) => s.id === id);
+    const section = LISTS.flatMap((list) => lists.value[list]).find((s) => s.id === id);
     if (section) selection.value = { key: section.key, block: null };
 }
 
@@ -560,8 +560,10 @@ function uploaded(item) {
                 @update:model-value="changeLook"
             />
             <template v-else>
-                <PageSectionList v-model:sections="sections" v-model:selection="selection" :schema="schema" :fixed="fixed" :disabled="!canEdit || conflict || rebuilding" :errors="errors" />
-                <AddSectionPicker v-if="!fixed && canEdit" :schema="schema" :page="loaded.page" :sections="sections" :disabled="conflict || rebuilding" @add="addSection" @try="trying = $event" />
+                <LayoutFrame v-model:sections="frameTop" v-model:selection="selection" :schema="schema" :page="loaded.page" position="top" :base="free ? 'layout' : 'sections'" :start="startOf(lists, 'top', free)" :errors="errors" :disabled="!canEdit || conflict || rebuilding" :can-add="canEdit && !fixed" @add="addLayout" />
+                <PageSectionList v-model:sections="sections" v-model:selection="selection" :schema="schema" :fixed="fixed" :disabled="!canEdit || conflict || rebuilding" :errors="errors" :start="startOf(lists, 'body', free)" />
+                <AddSectionPicker v-if="!fixed && canEdit" :schema="schema" :page="loaded.page" :sections="sections" :types="bodyTypes" :disabled="conflict || rebuilding" @add="addSection" @try="trying = $event" />
+                <LayoutFrame v-model:sections="frameBottom" v-model:selection="selection" :schema="schema" :page="loaded.page" position="bottom" :base="free ? 'layout' : 'sections'" :start="startOf(lists, 'bottom', free)" :errors="errors" :disabled="!canEdit || conflict || rebuilding" :can-add="canEdit && !fixed" @add="addLayout" />
                 <RebuildFromTemplate v-if="!fixed && canEdit" :templates="loaded.templates ?? []" :count="sections.length" :disabled="conflict" :busy="rebuilding" @apply="applyTemplate" />
             </template>
         </template>
@@ -573,19 +575,21 @@ function uploaded(item) {
             <template v-if="selected">
                 <SectionSettings
                     :key="selected.key"
-                    v-model="sections[selectedIndex]"
+                    v-model="lists[place.list][place.index]"
                     :spec="schema[selected.type]"
-                    :index="selectedIndex"
+                    :index="place.at"
+                    :base="place.base"
                     :block="selection.block"
                     :errors="errors"
                     :context="context"
                     :disabled="!canEdit || conflict"
                     @uploaded="uploaded"
                 />
-                <div v-if="!fixed && canEdit && selection.block === null" class="flex flex-wrap items-center gap-2">
-                    <!-- 問いを開いた形は、選んでいるセクションとその位置に結びつける。部品を使い回すと、消した後に次に選ばれたセクション（フッターなど）の
-                         「消す」が開いたまま残り、もう 1 回押すと続けて消えた。セクションを選び替える・消す・並べ替えると、閉じた形から作り直す -->
-                    <ConfirmButton :key="`remove-${selected.key}-${selectedIndex}`" label="このセクションを削除" confirm-label="削除" :disabled="conflict" test="remove-section" @confirm="removeSelected">
+                <AppText v-if="place.list !== 'body'" size="xs" tone="soft" data-test="layout-note">このセクションはどの画面にも表示されます。削除はできません（非表示にはできます）。</AppText>
+                <div v-else-if="!fixed && canEdit && selection.block === null" class="flex flex-wrap items-center gap-2">
+                    <!-- 押した後に問いを閉じるのは部品（ConfirmButton）が持つ。ここでは、問いを選んでいるセクションに結びつけるだけ
+                         （開いたまま別のセクションを選ぶと、閉じた形から作り直す。並べ替えても同じセクションへの問いのまま） -->
+                    <ConfirmButton :key="`remove-${selected.key}`" label="このセクションを削除" confirm-label="削除" :disabled="conflict" test="remove-section" @confirm="removeSelected">
                         セクションの内容も一緒に削除されます。
                     </ConfirmButton>
                 </div>

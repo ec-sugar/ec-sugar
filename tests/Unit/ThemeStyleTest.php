@@ -282,7 +282,7 @@ final class ThemeStyleTest extends TestCase
 
             foreach (['layout', 'password'] as $view) {
                 $source = (string) file_get_contents(base_path("plugins/theme-{$theme}/resources/views/{$view}.blade.php"));
-                $this->assertMatchesRegularExpression('/@vite\(\[\$theme->stylesheet[^\n]*\n(?:\s*\{\{--[^\n]*--\}\}\n)?\s*<x-storefront::theme-style \/>/', $source, "{$theme}/{$view}");
+                $this->assertMatchesRegularExpression('/@vite\(\[\.\.\.\$theme->stylesheets\(\)[^\n]*\n(?:\s*\{\{--[^\n]*--\}\}\n)?\s*<x-storefront::theme-style \/>/', $source, "{$theme}/{$view}");
                 $this->assertStringContainsString('data-sugar-font="{{ $themeStyle->font ?? \'\' }}" data-sugar-radius="{{ $themeStyle->radius ?? \'\' }}"', $source, "{$theme}/{$view}");
             }
         }

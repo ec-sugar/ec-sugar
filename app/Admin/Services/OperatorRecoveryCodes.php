@@ -134,15 +134,25 @@ final class OperatorRecoveryCodes
             ->value('operator_recovery_codes.id');
         $result = null;
         $operator = null;
+        $outside = null;
 
         if ($normalized !== null && is_string($candidate)) {
-            [$operator, $result] = DB::connection((new OperatorRecoveryCode)->getConnectionName())->transaction(function () use ($candidate): array {
+            [$operator, $result, $outside] = DB::connection((new OperatorRecoveryCode)->getConnectionName())->transaction(function () use ($candidate, $ip): array {
                 $row = OperatorRecoveryCode::query()->whereKey($candidate)->whereNull('used_at')->lockForUpdate()->first();
                 $owner = $row === null ? null : Operator::query()->whereKey($row->operator_id)->lockForUpdate()->first();
 
                 // 同時に同じコードを使った後の方・その間に止められた運営は、ここで外れる
+                // 運営のアカウントの回復は、決めた接続元からだけ（外からは、コードが合っていても違う時と同じ答え。コードは使わない。ADR 0119）
                 if ($row === null || $owner === null || ! $owner->isActive()) {
-                    return [null, null];
+                    return [null, null, null];
+                }
+
+                // 合ったコードが外から使われた: 答えは違う時と同じだが、記録にはその運営と理由を残す（盗まれた印）
+                if (! AdminEntrance::allows($owner, $ip)) {
+                    $this->audit->record('operator.recovery_failed', $owner, ['reason' => 'source', 'via' => 'code'], ip: $ip);
+
+                    // 知らせはコミットの後で出す（錠を持ったまま外へ出ない。知らせの失敗で記録を巻き戻さない）
+                    return [null, null, $owner];
                 }
 
                 $now = CarbonImmutable::now();
@@ -153,8 +163,12 @@ final class OperatorRecoveryCodes
                 // 回復で戻った運営の AI エージェントの鍵は切る（盗まれた側が作った鍵を残さない。ADR 0100）
                 app(AgentTokens::class)->revokeAllFor($owner, 'recovery_code');
 
-                return [$owner, ['url' => $issued['url'], 'minutes' => $issued['minutes']]];
+                return [$owner, ['url' => $issued['url'], 'minutes' => $issued['minutes']], null];
             });
+        }
+
+        if ($outside !== null) {
+            app(OperatorSecurityNotices::class)->blockedOutside($outside, OperatorSecurityNotices::WHAT_CODE);
         }
 
         if ($result === null || $operator === null) {

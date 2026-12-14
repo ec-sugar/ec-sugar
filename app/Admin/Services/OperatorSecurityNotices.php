@@ -7,6 +7,7 @@ namespace App\Admin\Services;
 use App\Admin\Mail\OperatorSecurityMail;
 use App\Admin\Models\AuditEvent;
 use App\Admin\Models\Operator;
+use App\Core\RateLimit\Throttle;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Mail;
 
@@ -22,6 +23,12 @@ final class OperatorSecurityNotices
 {
     /** いつもと違う接続元を見る期間（日） */
     public const int LOOKBACK_DAYS = 90;
+
+    public const string WHAT_PASSKEY = 'パスキー';
+
+    public const string WHAT_CODE = '回復用のコード';
+
+    public const string WHAT_LINK = 'パスキーの登録のリンク';
 
     public function passkeyAdded(Operator $operator, string $passkeyName, int $passkeysBefore): void
     {
@@ -40,6 +47,26 @@ final class OperatorSecurityNotices
     public function passkeyRemoved(Operator $operator, string $passkeyName): void
     {
         $this->send($operator, OperatorSecurityMail::PASSKEY_REMOVED, $passkeyName);
+    }
+
+    /**
+     * 決めた接続元の外から、合ったもの（パスキー・回復用のコード・登録のリンク）が使われて断った（入口を開いた形。ADR 0119）。
+     * 本人へ知らせる。1 人・1 つの種類につき 1 時間に 1 通まで（合ったものを持つ人が、知らせを重ねて送らせない。種類が違えば別に知らせる）。
+     * 知らせに失敗しても、呼んだ側の答えは変えない（断ることと記録が先。失敗は報告だけ）
+     *
+     * @param  self::WHAT_*  $what
+     */
+    public function blockedOutside(Operator $operator, string $what): void
+    {
+        try {
+            if (! Throttle::allow('operator-outside-notice|'.$operator->id.'|'.hash('xxh3', $what), 1, 3600)) {
+                return;
+            }
+
+            $this->send($operator, OperatorSecurityMail::OUTSIDE_ATTEMPT, $what);
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /**

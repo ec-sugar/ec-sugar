@@ -42,6 +42,7 @@
 #   sudo ec-sugar firewall                        ホストのファイアウォールを再適用する（Plesk のファイアウォールを適用した後・iptables を作り直した後）
 #   sudo ec-sugar report                          証明書の期限・空き容量・最後の更新とバックアップを、運営ダッシュボードへ今すぐ渡す（毎晩と更新・バックアップの後は自動）
 #   sudo ec-sugar admin-ips [<IP か範囲,…>]       管理画面を開ける接続元を見る・替える（家の回線の IP アドレスが変わって入れなくなったとき）
+#   sudo ec-sugar entrance [open | restricted]    管理画面の入口の形を見る・替える（open: ホストを誰でも開け、運営のアカウントだけ決めた接続元から）
 #   sudo ec-sugar egress [watch | enforce | off]  外への通信のモードを見る・替える（監視・許す一覧に無い宛先を止める・送信用プロキシを使わない。この 24 時間の数と一覧に無かった名前も）
 #   sudo ec-sugar shops [multi --domain=<ドメイン> | single] [--yes]
 #                                                 店の数の構成を見る・1 店舗から複数の店の構成へ切り替える（今のショップの URL は変えない）・1 店舗へ戻す
@@ -1304,6 +1305,37 @@ cmd_admin_ips() {
     ec_ok "管理画面を開ける接続元を $1 にした（設定ファイルにも残したので、再実行しても変わらない）"
 }
 
+# 管理画面の入口の形を見る・替える（ADR 0119。docs/install.md の「管理画面の入口を開く」）
+#   entrance                   今の形
+#   entrance open|restricted   形を替えて、app を作り直す
+cmd_entrance() {
+    ec_require_root
+    ec_require_installed
+    local now
+    now="$(ec_env_get ADMIN_ENTRANCE 2> /dev/null || true)"
+    if [ $# -eq 0 ]; then
+        case "$now" in
+            open) printf '管理画面の入口: 開いた形（ホストは誰でも開ける。運営のアカウントは、決めた接続元 %s からだけ）\n' "$(ec_env_get ADMIN_ALLOWED_IPS 2> /dev/null || echo 'まだ無い')" ;;
+            *) printf '管理画面の入口: 閉じた形（ホストごと、決めた接続元 %s からだけ）\n' "$(ec_env_get ADMIN_ALLOWED_IPS 2> /dev/null || echo 'まだ無い')" ;;
+        esac
+        return 0
+    fi
+    [ $# -eq 1 ] || ec_die "入口の形は 1 つの引数で渡します" "sudo ec-sugar entrance open か sudo ec-sugar entrance restricted"
+    case "$1" in
+        open | restricted) ;;
+        *) ec_die "入口の形は open か restricted です（$1 は使えません）" "sudo ec-sugar entrance open か sudo ec-sugar entrance restricted" ;;
+    esac
+    ec_lock
+    ec_set_entrance "$1" || ec_die "入口の形を替えられませんでした（設定に書けなかったか、管理画面を作り直せなかった）" "もう一度実行する。続くなら sudo ec-sugar status"
+    ec_integrity_record if-ok env:ADMIN_ENTRANCE answers:ADMIN_ENTRANCE || true
+    if [ "$1" = open ]; then
+        ec_ok "管理画面の入口を開いた形にした（ホストは誰でも開ける。運営のアカウントは、決めた接続元からだけ使える）"
+        [ -n "$(ec_env_get ADMIN_ALLOWED_IPS 2> /dev/null || true)" ] || ec_warn "決めた接続元（ADMIN_ALLOWED_IPS）が空です。このままでは運営のアカウントは誰も使えません（sudo ec-sugar admin-ips <IP か範囲> で入れる）"
+    else
+        ec_ok "管理画面の入口を閉じた形にした（ホストごと、決めた接続元からだけ）"
+    fi
+}
+
 # ---------- 外への通信の出口の代理（ADR 0102。docs/install.md の「外への通信」） ----------
 egress_mode_label() {
     case "$1" in
@@ -1791,6 +1823,7 @@ main() {
         report) cmd_report "$@" ;;
         watch) cmd_watch "$@" ;;
         admin-ips) cmd_admin_ips "$@" ;;
+        entrance) cmd_entrance "$@" ;;
         egress) cmd_egress "$@" ;;
         shops) cmd_shops "$@" ;;
         trust) cmd_trust "$@" ;;

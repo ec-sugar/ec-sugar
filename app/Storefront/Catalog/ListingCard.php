@@ -41,6 +41,9 @@ final readonly class ListingCard
         public bool $priceVaries = false,
         public int $taxRateBp = 1000,
         public ?string $preorder = null,
+        // 値段を隠す相手（店まるごと卸の店。ADR 0114）: 額は 0 で、priceLabel() は案内の文。テーマは「税込」を添えない
+        public bool $priceHidden = false,
+        public ?string $priceNotice = null,
     ) {}
 
     /**
@@ -108,6 +111,10 @@ final readonly class ListingCard
      */
     public function priceLabel(): string
     {
+        if ($this->priceHidden) {
+            return (string) $this->priceNotice;
+        }
+
         return Money::format($this->price, $this->currency).($this->priceVaries ? '〜' : '');
     }
 }

@@ -109,6 +109,8 @@ final class ShopCreateCommandTest extends TestCase
             ['under_score', '店', 'u.shop.example.test'],
             ['-dash', '店', 'd.shop.example.test'],
             ['dash-', '店', 'd.shop.example.test'],
+            // ハイフンは ID に使えない（店の DB の名前になる。アドレスには使える）
+            ['mid-dash', '店', 'd.shop.example.test'],
             [str_repeat('a', 33), '店', 'long.shop.example.test'],
             ['a', '店', 'a.shop.example.test'],
             ['admin', '店', 'admin2.shop.example.test'],

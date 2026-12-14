@@ -141,7 +141,7 @@ final class AgentTokens
      */
     public function revoke(Operator $operator, AgentToken $token, ?string $ip = null): void
     {
-        if ($token->operator_id !== $operator->id && $operator->role !== 'owner') {
+        if ($token->operator_id !== $operator->id && ! $operator->isOperatorOwner()) {
             throw ValidationException::withMessages(['token' => 'このアクセスキーは取り消せません。']);
         }
 
@@ -188,7 +188,7 @@ final class AgentTokens
     {
         $query = AgentToken::query()->with('operator')->whereNull('oauth_grant_id')->orderByDesc('created_at');
 
-        if ($operator->role !== 'owner') {
+        if (! $operator->isOperatorOwner()) {
             $query->where('operator_id', $operator->id);
         }
 

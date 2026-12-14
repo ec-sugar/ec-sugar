@@ -53,7 +53,8 @@ final class PriceFormatTest extends TestCase
         }
 
         // 見張る範囲が空になっていない（場所が変わったら気づく）
-        $this->assertContains(base_path('plugins/theme-default/resources/views/cart.blade.php'), $files);
+        $this->assertContains(resource_path('views/storefront/cart.blade.php'), $files);
+        $this->assertContains(base_path('plugins/theme-default/resources/views/product.blade.php'), $files);
         $this->assertContains(resource_path('views/mail/order.blade.php'), $files);
         $this->assertContains(resource_path('storefront/addons.js'), $files);
         $this->assertContains(app_path('Storefront/Catalog/ProductAddon.php'), $files);

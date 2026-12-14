@@ -18,7 +18,8 @@ use Throwable;
  * - 見せない商品（hiddenListings）: ショップの窓口（Catalog::published）が一覧・検索・商品の画面・カート・注文の確定から除く
  *
  * 会員価格と率は、App が落ちたら無し（定価・店の率で売る。注文の確定は確かめの画面の指紋が違って止まる）。
- * 見せない商品は、App が落ちたら誤りをそのまま上げる（会員だけの商品を誰にでも見せるより、画面の誤りの方がよい）
+ * 見せない商品は、App が落ちたら誤りをそのまま上げる（会員だけの商品を誰にでも見せるより、画面の誤りの方がよい）。
+ * 見せない商品には、会員グループ（ADR 0114。会員の値段の口）のグループだけの商品も足す（見せない商品を確かめる所が、どちらの App も同じ 1 か所で見るため）
  */
 final class MemberBenefits
 {
@@ -31,6 +32,7 @@ final class MemberBenefits
     public function __construct(
         private readonly PluginRegistry $plugins,
         private readonly PluginStates $states,
+        private readonly MemberPricing $pricing,
     ) {}
 
     /**
@@ -93,18 +95,16 @@ final class MemberBenefits
     public function hiddenListings(?string $customerAccountId): array
     {
         [$handler, $enabled] = $this->handler() ?? [null, false];
-
-        if ($handler === null) {
-            return [];
-        }
-
-        $ids = $handler->hiddenListings($customerAccountId, $enabled);
+        $ids = $handler === null ? [] : $handler->hiddenListings($customerAccountId, $enabled);
 
         if (count($ids) > self::MAX_HIDDEN) {
             throw new InvalidArgumentException('見せない商品が多すぎる');
         }
 
-        return array_values(array_filter($ids, static fn (string $id): bool => preg_match('/\A[0-9a-hjkmnp-tv-z]{26}\z/', $id) === 1));
+        $ids = array_values(array_filter($ids, static fn (string $id): bool => preg_match('/\A[0-9a-hjkmnp-tv-z]{26}\z/', $id) === 1));
+
+        // 会員グループのグループだけの商品（ADR 0114）も足す
+        return array_values(array_unique([...$ids, ...$this->pricing->hiddenListings($customerAccountId)]));
     }
 
     /**
@@ -113,6 +113,15 @@ final class MemberBenefits
     public function hides(string $listingId, ?string $customerAccountId): bool
     {
         return in_array($listingId, $this->hiddenListings($customerAccountId), true);
+    }
+
+    /**
+     * その商品を、その人に売らない・知らせないか: 見せない商品か、値段を隠す相手か（店まるごと卸の店。ADR 0114）。
+     * カートを通さない 1 品の注文・申し込みの画面・カゴ落ちや再入荷のお知らせはこちらを見る（値段を隠す相手に、定価を出して売らない）
+     */
+    public function withholds(string $listingId, ?string $customerAccountId): bool
+    {
+        return $this->pricing->pricesHidden($customerAccountId) || $this->hides($listingId, $customerAccountId);
     }
 
     /**

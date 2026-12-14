@@ -1,0 +1,31 @@
+{
+    "theme_api": 2,
+    "motion": "subtle",
+    "style": {
+        "tokens": ["band-strong"],
+        "palettes": {
+            "light": { "label": "明るい", "colors": { "canvas": "#ffffff", "ink": "#18181b", "accent": "#283593", "band-strong": "#eeeeee" } },
+            "warm": { "label": "生成り", "colors": { "canvas": "#f6f2ec", "ink": "#2b2723", "accent": "#66745d" } }
+        },
+        "accent": true,
+        "fonts": { "gothic": { "label": "ゴシック" }, "mincho": { "label": "明朝" } }
+    },
+    "sections": {
+        "hero": {
+            "label": "ヒーロー（親）",
+            "fields": { "heading": { "type": "text", "label": "見出し", "max": 60 } },
+            "example": { "heading": "親の見本の見出し" }
+        },
+        "notice": {
+            "label": "お知らせ（親）",
+            "fields": { "text": { "type": "text", "label": "文", "max": 100 } },
+            "example": { "text": "親のお知らせ" }
+        }
+    },
+    "pages": {
+        "home": {
+            "types": ["hero", "notice"],
+            "default": [{ "type": "hero" }, { "type": "notice" }]
+        }
+    }
+}

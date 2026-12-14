@@ -57,7 +57,8 @@ final class RecoveryCodesTest extends TestCase
         $this->assertSame(10, OperatorRecoveryCode::query()->count());
         Mail::assertQueued(OperatorSecurityMail::class, fn (OperatorSecurityMail $mail): bool => $mail->kind === OperatorSecurityMail::CODES_ISSUED
             && ! str_contains($mail->render(), $second[0]) && $mail->hasTo('hana@example.com'));
-        $this->assertSame(2, AuditEvent::query()->where('type', 'operator.recovery_codes_issued')->count());
+        // （監査ログはテストの間で消えないので、この運営の分だけを数える）
+        $this->assertSame(2, AuditEvent::query()->where('type', 'operator.recovery_codes_issued')->where('operator_id', $operator->id)->count());
 
         $this->send('POST', '/auth/logout')->assertNoContent();
         $this->send('POST', '/auth/recovery', ['email' => 'hana@example.com', 'code' => $first[0]])->assertStatus(422);
@@ -86,7 +87,7 @@ final class RecoveryCodesTest extends TestCase
         $this->send('POST', '/auth/recovery', ['email' => 'hana@example.com', 'code' => $codes[2]])->assertStatus(422);
         $this->assertSame(9, OperatorRecoveryCode::query()->whereNull('used_at')->count());
         Mail::assertQueued(OperatorSecurityMail::class, fn (OperatorSecurityMail $mail): bool => $mail->kind === OperatorSecurityMail::CODE_USED && $mail->remaining === 9);
-        $this->assertSame(1, AuditEvent::query()->where('type', 'operator.recovery_code_used')->count());
+        $this->assertSame(1, AuditEvent::query()->where('type', 'operator.recovery_code_used')->where('operator_id', $operator->id)->count());
 
         // 止めた運営のコードは使えない（理由は言わず同じ答え）
         $operator->forceFill(['disabled_at' => now()])->save();

@@ -31,12 +31,12 @@ final class PageTemplatesAdminTest extends TestCase
 
     private const array TEMPLATES = ['shop_top', 'single_product', 'brand_story', 'seasonal', 'faq', 'how_to', 'service'];
 
-    /** テーマ => [トップの先頭に残す区画, トップの最後に残す区画, 自由なページの「商品の並び」の役目の種類] */
+    /** テーマ => [トップの先頭に残す区画（外枠が読むお知らせバナーとヘッダー）, トップの最後に残す区画, 自由なページの「商品の並び」の役目の種類] */
     private const array FRAMES = [
-        'default' => [['announcement'], ['footer'], 'products'],
-        'kinari' => [['announcement'], ['footer'], 'new_arrivals'],
-        'fashion' => [['announcement'], [], 'favorites'],
-        'botanica' => [['announcement'], [], 'favorites'],
+        'default' => [['announcement', 'header'], ['footer'], 'products'],
+        'kinari' => [['announcement', 'header'], ['footer'], 'new_arrivals'],
+        'fashion' => [['announcement', 'header'], [], 'favorites'],
+        'botanica' => [['announcement', 'header'], [], 'favorites'],
     ];
 
     protected function setUp(): void
@@ -210,7 +210,7 @@ final class PageTemplatesAdminTest extends TestCase
         // 古い改訂
         $first = $this->send('POST', '/api/tenants/ptr/themes/default/pages/home/template', ['version_id' => null, 'revision' => 0, 'template' => 'faq'])->assertOk();
         $this->send('POST', '/api/tenants/ptr/themes/default/pages/home/template', ['version_id' => $first->json('version.id'), 'revision' => 0, 'template' => 'how_to'])->assertConflict();
-        $this->send('GET', '/api/tenants/ptr/themes/default/pages/home')->assertOk()->assertJsonPath('sections.2.type', 'basic_faq');
+        $this->send('GET', '/api/tenants/ptr/themes/default/pages/home')->assertOk()->assertJsonPath('sections.3.type', 'basic_faq');
 
         // 決まった並びのページ（今の書き方のテーマ）は作り直せない。雛形も出さない
         $this->send('GET', '/api/tenants/ptl/themes/legacy/pages/home')->assertOk()->assertJsonPath('templates', []);

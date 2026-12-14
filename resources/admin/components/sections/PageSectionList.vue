@@ -11,6 +11,7 @@ import { PRESS_WIDE } from '../ui/controlClasses.js';
 // - 隠す・出す: 目のボタン（中身は残る）
 // - 選んだセクションの下に、セクションの中のブロックの並び（選ぶ・↑ ↓・外す・足す）
 // 決まった並びのテーマ（fixed）では、並べ替えとブロックの操作は出さない（値と隠す・出すだけ）。消す・足すは親の画面が持つ
+// 「全部の画面」の枠（お知らせバナー・フッターのように、どの画面にも出るセクション）は movable を偽にして使う（並べ替えない。ブロックと隠す・出すはできる）
 const sections = defineModel('sections', { type: Array, required: true });
 const selection = defineModel('selection', { type: Object, required: true }); // { key, block }
 const props = defineProps({
@@ -19,6 +20,12 @@ const props = defineProps({
     disabled: { type: Boolean, default: false },
     // 保存したときのサーバーの誤り（sections.2.values.heading など）。誤りのある行に印を付ける
     errors: { type: Object, default: () => ({}) },
+    // 誤りの道筋の頭と、この一覧の最初の行が送る並びの何番目か（「全部の画面」の枠とトップの本文を 1 つの並びで送るとき）
+    base: { type: String, default: 'sections' },
+    start: { type: Number, default: 0 },
+    movable: { type: Boolean, default: true },
+    label: { type: String, default: 'セクションの並び' },
+    test: { type: String, default: 'section-list' },
 });
 
 const list = ref(null);
@@ -31,8 +38,8 @@ const patternOf = (section) => {
     return Object.keys(patterns).length > 1 ? patterns[section.pattern] : null;
 };
 const blockLabel = (section, block) => props.schema[section.type]?.blocks?.[block.type]?.label ?? block.type;
-const hasError = (index) => Object.keys(props.errors).some((k) => k === `sections.${index}` || k.startsWith(`sections.${index}.`));
-const canMove = () => !props.fixed && !props.disabled;
+const hasError = (index) => Object.keys(props.errors).some((k) => k === `${props.base}.${props.start + index}` || k.startsWith(`${props.base}.${props.start + index}.`));
+const canMove = () => props.movable && !props.fixed && !props.disabled;
 // 行の見た目: 誤り（赤い輪郭）・落とす先（太い藍の輪郭）・選んでいる（藍の輪郭と面）・ふだん（指を置くと面）
 function rowClass(section, index) {
     if (hasError(index)) {
@@ -166,13 +173,13 @@ const canAddBlock = (section) => Object.keys(props.schema[section.type]?.blocks 
 </script>
 
 <template>
-    <ol ref="list" class="flex flex-col gap-1" aria-label="セクションの並び" data-test="section-list">
+    <ol ref="list" class="flex flex-col gap-1" :aria-label="label" :data-test="test">
         <li
             v-for="(section, index) in sections"
             :key="section.key"
             :draggable="canMove()"
             :class="['flex flex-col rounded-lg', rowClass(section, index)]"
-            :aria-label="`${index + 1} 番目: ${labelOf(section)}`"
+            :aria-label="movable ? `${index + 1} 番目: ${labelOf(section)}` : labelOf(section)"
             :data-test="`section-row`"
             :data-section-type="section.type"
             @keydown="onKey($event, index)"
@@ -246,5 +253,5 @@ const canAddBlock = (section) => Object.keys(props.schema[section.type]?.blocks 
             </div>
         </li>
     </ol>
-    <AppText v-if="!fixed && !disabled" size="xs" tone="soft">並べ替えは、行をドラッグするか、↑ ↓ のボタンか、行を選んで Alt + ↑ / ↓ で。</AppText>
+    <AppText v-if="movable && !fixed && !disabled" size="xs" tone="soft">並べ替えは、行をドラッグするか、↑ ↓ のボタンか、行を選んで Alt + ↑ / ↓ で。</AppText>
 </template>

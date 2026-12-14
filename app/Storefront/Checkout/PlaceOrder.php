@@ -38,6 +38,7 @@ use App\Core\Payment\DirectMethod;
 use App\Core\Payment\Events\PaymentConfirmed;
 use App\Core\Payment\Services\PaymentMethodSettings;
 use App\Core\Plugin\AgeCheck\AgeCheckRefused;
+use App\Core\Plugin\MemberPricing;
 use App\Core\Plugin\OrderCharge\ChargeRejected;
 use App\Core\Plugin\Preorder\PreorderUnavailable;
 use App\Core\Plugin\Services\StockComponents;
@@ -72,6 +73,8 @@ use Illuminate\Validation\ValidationException;
  * - 注文はお客さんの台帳（メールの完全一致。ADR 0044）につなぐ。注文の時の名前・住所は Party に、その注文の値として残す
  * - 値引き（クーポン・自動の割引・会員価格。1 つの注文に 1 つ）は調整の行（discount）で送料の前に。使った記録は錠の中で照らし直して残す（ADR 0054・0065）。
  *   会員価格（ADR 0079）は使った記録を持たず、効いた印のイベント（order.member_price_applied）を同じトランザクションで残す
+ * - 会員の値段（ADR 0114。会員グループの卸価格）は明細の単価そのもの。錠を取った後に会員の値段を読み直し、カートの読み直しと明細が同じ答えを使う。
+ *   その明細には値引きを重ねない（カートが対象から外す。割り振りは種類の単位）。効いた印のイベント（order.group_price_applied）を同じトランザクションで残す
  * - 税率は商品の区分から（ADR 0063）。オプションの行は親の商品の率、送料は標準。値引きは税率ごとに分けて行にする（対象の行の率で）
  * - 贈り物（ADR 0055）は、お届け先の無い受渡（受け取る人が後で入れる）で作り、印のイベントと差出人・メッセージ（App が暗号化して持つ）を同じトランザクションで残す。
  *   送料は買う時に、選べるお届け先の中でいちばん高い送料（今は全国一律なので、その額）
@@ -138,6 +141,8 @@ final class PlaceOrder
                 // 決まりどおり台帳のロックを先に、次にカートの行。同じカートの確定は順番になる（二重送信・同時の押下）
                 $this->events->lock();
                 Cart::query()->whereKey($cart->id)->lockForUpdate()->firstOrFail();
+                // 会員の値段（ADR 0114）は錠の中で読み直す（確かめの画面の後にグループから外された・卸価格が変わったら、指紋が合わない）
+                app(MemberPricing::class)->forget();
 
                 $existing = CheckoutOrder::query()->where('key_hash', $keyHash)->first();
 
@@ -314,6 +319,9 @@ final class PlaceOrder
                         ['key' => substr((string) $view->discountId, strlen(Coupon::MEMBER_PRICE)), 'amount' => $view->discount, 'allocations' => $allocations], self::ACTOR);
                 }
 
+                // 会員の値段（ADR 0114）: グループの印と、明細ごとの種類・定価・単価。名前・メールは入れない
+                $this->recordGroupPrices($transaction->id, $drafts);
+
                 // ポイント（ADR 0068）: 会員の台帳の錠の中で残高を確かめてから使った分を引き、付く予定の数と注文の時の率を注文に写す
                 if ($view->points->member) {
                     $member = Auth::guard('customer')->user();
@@ -464,6 +472,15 @@ final class PlaceOrder
             }
         }
         $digitalPositions = [];
+        // 会員の値段の行（ADR 0114。今買える行だけ。カートの読み直しと同じ窓口の答えを明細の単価に）
+        $pricedLines = [];
+        foreach ($view->lines as $viewLine) {
+            if ($viewLine['purchasable'] && ($viewLine['memberPriced'] ?? false)) {
+                $pricedLines[$viewLine['lineId']] = true;
+            }
+        }
+        $pricing = app(MemberPricing::class);
+        $viewer = Member::viewerId();
         // カートの行 => 予約の商品の発売日（今買える予約の行だけ）
         $preorderLines = [];
         foreach ($view->lines as $viewLine) {
@@ -499,6 +516,8 @@ final class PlaceOrder
             $parentPosition = count($drafts) + 1;
             // 税率は商品の区分から（ADR 0063）。オプションの行も同じ率
             $taxRate = $listing->taxRateBp();
+            // 会員の値段（ADR 0114）。無ければ定価（カートが会員の値段と言ったのに無くなっていれば、合計の守りで確定しない）
+            $memberUnit = isset($pricedLines[$line->id]) ? ($pricing->prices($viewer, [$variant->id])[$variant->id] ?? null) : null;
 
             // オプションは今の定義で照らし直す（カートの後に変わっていれば、注文の前に知らせる。額はサーバーで決める。ADR 0036）
             try {
@@ -509,12 +528,12 @@ final class PlaceOrder
 
             // 送らない品は在庫を押さえない。商品の行は拠点の無い 1 行（送料の便にも入れない）
             if (isset($digitalLines[$line->id])) {
-                $drafts[] = LineDraft::fromVariant($listing, $variant, $line->quantity, $taxRate);
+                $drafts[] = LineDraft::fromVariant($listing, $variant, $line->quantity, $taxRate, memberUnitAmount: $memberUnit);
                 $digitalPositions[count($drafts)] = $digitalLines[$line->id];
                 $remaining = 0;
             } elseif (isset($preorderLines[$line->id])) {
                 // 予約の品は在庫を押さえない（数は App が錠の中で数える）。商品の行は拠点の無い 1 行
-                $drafts[] = LineDraft::fromVariant($listing, $variant, $line->quantity, $taxRate);
+                $drafts[] = LineDraft::fromVariant($listing, $variant, $line->quantity, $taxRate, memberUnitAmount: $memberUnit);
                 $methodOf[count($drafts)] = $methodByLine[$line->id] ?? null;
                 $preordered[$listing->id] = ($preordered[$listing->id] ?? 0) + $line->quantity;
                 $remaining = 0;
@@ -539,7 +558,7 @@ final class PlaceOrder
                     }
 
                     $location = Location::query()->findOrFail($locationId);
-                    $drafts[] = LineDraft::fromVariant($listing, $variant, $take, $taxRate, $location);
+                    $drafts[] = LineDraft::fromVariant($listing, $variant, $take, $taxRate, $location, memberUnitAmount: $memberUnit);
                     $methodOf[count($drafts)] = $methodByLine[$line->id] ?? null;
                     $locations[$location->id] = $location;
                     $remaining -= $take;
@@ -562,7 +581,7 @@ final class PlaceOrder
 
                 $allocated[$key] = ($allocated[$key] ?? 0) + $take;
                 $location = Location::query()->findOrFail($stock->location_id);
-                $drafts[] = LineDraft::fromVariant($listing, $variant, $take, $taxRate, $location);
+                $drafts[] = LineDraft::fromVariant($listing, $variant, $take, $taxRate, $location, memberUnitAmount: $memberUnit);
                 $methodOf[count($drafts)] = $methodByLine[$line->id] ?? null;
                 $locations[$location->id] = $location;
                 $remaining -= $take;
@@ -605,6 +624,39 @@ final class PlaceOrder
     }
 
     /**
+     * 会員の値段（ADR 0114）が効いた明細の印のイベント（order.group_price_applied）。会員の値段の明細が無ければ残さない
+     *
+     * @param  list<LineDraft>  $drafts
+     */
+    private function recordGroupPrices(string $transactionId, array $drafts): void
+    {
+        $pricing = app(MemberPricing::class);
+        $viewer = Member::viewerId();
+        $group = $pricing->groupOf($viewer);
+
+        if ($group === null) {
+            return;
+        }
+
+        $ids = array_values(array_unique(array_filter(array_map(static fn (LineDraft $d): ?string => $d->lineType === LineType::Item ? $d->variantId : null, $drafts))));
+        $prices = $pricing->prices($viewer, $ids);
+        $variants = $prices === [] ? collect() : ListingVariant::query()->whereIn('id', array_keys($prices))->with('listing')->get()->keyBy('id');
+        $lines = [];
+
+        foreach ($drafts as $index => $draft) {
+            $variant = $draft->variantId === null ? null : $variants->get($draft->variantId);
+
+            if ($draft->lineType === LineType::Item && $variant !== null && $variant->listing !== null && $draft->unitAmount === ($prices[$variant->id] ?? null)) {
+                $lines[] = ['position' => $index + 1, 'variant_id' => $variant->id, 'list_amount' => $variant->price($variant->listing), 'unit_amount' => $draft->unitAmount];
+            }
+        }
+
+        if ($lines !== []) {
+            $this->events->append('order.group_price_applied', 'transaction', $transactionId, ['group' => $group->mark, 'lines' => $lines], self::ACTOR);
+        }
+    }
+
+    /**
      * 値引き（クーポン・自動の割引）の行を送料の前に足し、対象の明細（商品とそのオプションの行）へ金額の割合で割り振る（ADR 0054 の 7）。
      * 税率ごとに分ける（ADR 0063）: 値引きをまず対象の額の率ごとの合計で率へ割り振り（カートの確かめの画面と同じ割り振り）、
      * 次に率の中で明細へ割り振る。値引きの行は率ごとに 1 行（名前は同じ。クーポンは「クーポン（CODE）」、自動の割引・会員価格は名前。画面は 1 つにまとめて見せる）
@@ -618,20 +670,21 @@ final class PlaceOrder
             return [];
         }
 
-        // 対象はカートで決めた答えと同じ（値引きの対象の行）。カートの行は商品ごとなので、商品で引く
-        $listings = [];
+        // 対象はカートで決めた答えと同じ（値引きの対象の行）。カートの行は種類ごとなので、種類で引く
+        // （同じ商品に会員の値段の種類と定価の種類があっても、会員の値段の明細には割り振らない。ADR 0114）
+        $variants = [];
         foreach ($view->lines as $line) {
-            if (in_array($line['lineId'], $view->discountKeys, true)) {
-                $listings[$line['listingId']] = true;
+            if (in_array($line['lineId'], $view->discountKeys, true) && isset($line['variantId'])) {
+                $variants[$line['variantId']] = true;
             }
         }
 
         /** @var array<int, array<int, int>> $weights 率 => 明細の位置 => 額 */
         $weights = [];
         foreach ($drafts as $index => $draft) {
-            $listingId = $draft->listingId ?? ($draft->parentPosition !== null ? $drafts[$draft->parentPosition - 1]->listingId : null);
+            $variantId = $draft->variantId ?? ($draft->parentPosition !== null ? $drafts[$draft->parentPosition - 1]->variantId : null);
 
-            if ($listingId !== null && isset($listings[$listingId]) && ($draft->lineType === LineType::Item || $draft->kind === 'addon')) {
+            if ($variantId !== null && isset($variants[$variantId]) && ($draft->lineType === LineType::Item || $draft->kind === 'addon')) {
                 $weights[$draft->taxRateBp][$index + 1] = $draft->amount;
             }
         }

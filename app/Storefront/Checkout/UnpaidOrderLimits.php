@@ -10,13 +10,13 @@ use App\Core\Payment\DirectMethod;
 use App\Core\Payment\Models\PaymentAttempt;
 use App\Core\Payment\Services\DirectMethodSettings;
 use App\Core\Payment\Services\PaymentMethodSettings;
+use App\Core\RateLimit\CountingEmail;
 use App\Core\RateLimit\Throttle;
 use App\Core\Transaction\Enums\TransactionStatus;
 use App\Storefront\Access\ClientSource;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
-use Normalizer;
 use Throwable;
 
 /**
@@ -75,9 +75,6 @@ final class UnpaidOrderLimits
     public const string RULE_PENDING = 'pending';
 
     public const string RULE_UNAVAILABLE = 'counter_unavailable';
-
-    /** 数えるときにローカル部のドットを落とすドメイン（ドットの違いが同じ受け箱に届く） */
-    private const array DOTLESS_DOMAINS = ['gmail.com', 'googlemail.com'];
 
     public function __construct(private readonly AuditLog $audit) {}
 
@@ -209,33 +206,7 @@ final class UnpaidOrderLimits
      */
     public static function countingEmail(string $email): string
     {
-        $value = Normalizer::normalize(trim($email), Normalizer::FORM_KC);
-        $value = $value === false ? trim($email) : trim($value);
-        $at = strrpos($value, '@');
-
-        if ($at === false) {
-            return mb_strtolower($value);
-        }
-
-        $local = substr($value, 0, $at);
-        $domain = substr($value, $at + 1);
-        $ascii = preg_match('/[^\x00-\x7F]/', $domain) === 1
-            ? idn_to_ascii($domain, IDNA_DEFAULT | IDNA_USE_STD3_RULES | IDNA_CHECK_BIDI | IDNA_CHECK_CONTEXTJ | IDNA_NONTRANSITIONAL_TO_ASCII, INTL_IDNA_VARIANT_UTS46)
-            : $domain;
-        $domain = mb_strtolower($ascii === false ? $domain : $ascii);
-        $local = mb_strtolower($local);
-        $plus = strpos($local, '+');
-
-        if ($plus !== false) {
-            $local = substr($local, 0, $plus);
-        }
-
-        if (in_array($domain, self::DOTLESS_DOMAINS, true)) {
-            $local = str_replace('.', '', $local);
-            $domain = 'gmail.com';
-        }
-
-        return $local.'@'.$domain;
+        return CountingEmail::of($email);
     }
 
     /**

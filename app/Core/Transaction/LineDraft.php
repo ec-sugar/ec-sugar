@@ -111,8 +111,9 @@ final readonly class LineDraft
 
     /**
      * 固定価格の出品物の種類から明細を作る。価格は種類（空なら出品物）のもの。名前に種類の名前（「赤 / M」）を、品番を写して残す（ADR 0036）。
+     * $memberUnitAmount は会員の値段（ADR 0114。卸価格）の単価で、核の会員の値段の窓口（MemberPricing）が答えた額だけを渡す（店頭や API から来る値を渡さない）
      */
-    public static function fromVariant(Listing $listing, ListingVariant $variant, int $quantity, int $taxRateBp, ?Location $location = null, ?InventoryUnit $unit = null): self
+    public static function fromVariant(Listing $listing, ListingVariant $variant, int $quantity, int $taxRateBp, ?Location $location = null, ?InventoryUnit $unit = null, ?int $memberUnitAmount = null): self
     {
         if ($variant->listing_id !== $listing->id) {
             throw new InvalidArgumentException('種類がこの出品物のものではありません');
@@ -123,6 +124,8 @@ final readonly class LineDraft
         if ($listing->pricing !== Pricing::Fixed || $price === null) {
             throw new InvalidArgumentException('固定価格の出品物ではありません（査定・見積は提示で金額を決める）');
         }
+
+        $price = $memberUnitAmount ?? $price;
 
         $label = $variant->label();
 

@@ -30,6 +30,73 @@
                 "text": "ここにお知らせを書きます（例: 植物の配送は 3 日ほどかかります）"
             }
         },
+        "header": {
+            "label": "ヘッダー",
+            "wireframe": "header-standard",
+            "limit": 1,
+            "patterns": {
+                "default": {
+                    "label": "ロゴを中央に、下に案内",
+                    "wireframe": "header-standard"
+                },
+                "centered": {
+                    "label": "ロゴと一言を中央に",
+                    "wireframe": "header-centered"
+                },
+                "compact": {
+                    "label": "細い 1 行",
+                    "wireframe": "header-compact"
+                }
+            },
+            "fields": {
+                "search": {
+                    "type": "choice",
+                    "label": "商品の検索",
+                    "options": {
+                        "show": "出す",
+                        "hide": "出さない"
+                    },
+                    "help": "選ばなければ出します"
+                },
+                "account": {
+                    "type": "choice",
+                    "label": "ログイン・マイページ",
+                    "options": {
+                        "show": "出す",
+                        "hide": "出さない"
+                    },
+                    "help": "選ばなければ出します。カートはいつも出します"
+                },
+                "tagline": {
+                    "type": "text",
+                    "label": "一言",
+                    "max": 40,
+                    "help": "「ロゴを中央に、下に案内」では左に、「ロゴと一言を中央に」では店の名前の下に表示します。空なら出しません"
+                }
+            },
+            "items": {
+                "label": "メニュー",
+                "max": 8,
+                "fields": {
+                    "label": {
+                        "type": "text",
+                        "label": "文字",
+                        "max": 20,
+                        "help": "メニューを 1 つも入れなければ、いつものメニュー（すべての商品・メニューに載せたページなど）を表示します"
+                    },
+                    "url": {
+                        "type": "link",
+                        "label": "行き先",
+                        "help": "ショップ内のページ（/products など）か、https:// で始まる URL"
+                    }
+                }
+            },
+            "example": {
+                "search": "show",
+                "account": "show",
+                "tagline": "Plants for everyday life."
+            }
+        },
         "hero": {
             "label": "ヒーロー",
             "role": "hero",
@@ -363,6 +430,7 @@
         "home": {
             "types": [
                 "announcement",
+                "header",
                 "hero",
                 "looks",
                 "categories",
@@ -395,6 +463,10 @@
             "default": [
                 {
                     "type": "announcement"
+                },
+                {
+                    "type": "header",
+                    "pattern": "default"
                 },
                 {
                     "type": "hero",

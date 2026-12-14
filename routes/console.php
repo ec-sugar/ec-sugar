@@ -24,6 +24,8 @@ Schedule::command('events:relay')->everyMinute()->withoutOverlapping(10);
 Schedule::command('agent:expire-proposals')->hourlyAt(35)->withoutOverlapping(30);
 // AI エージェントの OAuth の使い終わった頼み・リフレッシュトークン・期限の切れた鍵・使われないクライアントを 1 時間ごとに消す（ADR 0101。使われない登録を早く消して、登録の全体の枠を空ける）
 Schedule::command('agent:prune-oauth')->hourlyAt(40)->withoutOverlapping(30);
+// ショップの申し込みのうち、店を作る依頼に結び付かなかった古い行を 1 時間ごとに消す（ADR 0118。メールアドレスの行を使われないまま残さない）
+Schedule::command('admin:prune-signups')->hourlyAt(45)->withoutOverlapping(30);
 // 払われないまま期限の過ぎた店頭の注文を取り消し、在庫を戻す
 Schedule::command('storefront:expire-unpaid-orders')->everyFiveMinutes()->withoutOverlapping();
 

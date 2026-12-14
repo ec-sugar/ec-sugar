@@ -11,6 +11,7 @@ use App\Core\GiftCard\Services\GiftCardService;
 use App\Core\Payment\Events\PaymentConfirmed;
 use App\Core\Plugin\PluginDefinition;
 use App\Core\Plugin\PluginRegistry;
+use App\Core\Plugin\ShopLink;
 use EcSugar\PluginGiftCards\Console\IssueGiftCardsCommand;
 use EcSugar\PluginGiftCards\Http\GiftCardController;
 use Illuminate\Console\Scheduling\Schedule;
@@ -65,6 +66,8 @@ final class GiftCardsServiceProvider extends ServiceProvider
             pluginApi: 1,
             manifest: __DIR__.'/../composer.json',
             tenantMigrations: __DIR__.'/../database/migrations',
+            // 管理画面のリンクの欄の候補。ギフトカードを買う画面
+            shopLinks: [new ShopLink('gift-cards', 'ギフトカード', '/p/gift-cards')],
             storefrontRoutes: static function (): void {
                 // 申し込みの流れは贈る相手のメール・名前を出すので、どれもブラウザが画面を開く時・画面のフォームから送る時だけ通す（ADR 0088。App のタグの JavaScript に読ませない）
                 Route::middleware('navigation-only')->group(function (): void {

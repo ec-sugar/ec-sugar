@@ -11,7 +11,10 @@ use App\Core\Listing\Models\ListingVariant;
 use App\Core\Mail\MailHeaderText;
 use App\Core\Money\Money;
 use App\Core\Payment\Models\PaymentAttempt;
+use App\Core\Plugin\PluginRegistry;
 use App\Core\Plugin\Services\PluginStates;
+use App\Core\Plugin\Services\ShopNoticeRequests;
+use App\Core\Plugin\ShopNoticeKind;
 use App\Core\Sample\Demo\DemoShop;
 use App\Core\Transaction\Enums\LineType;
 use App\Core\Transaction\Models\Transaction;
@@ -33,6 +36,8 @@ use Throwable;
  * - 同じ知らせを同じ宛先へ 2 回送らない（記録の行を宛先ごとに作り、行のロックの中で「送った」にする。メールの知らせの SentMail と同じ形）
  * - 送れなかった時: 相手の答えが 5xx・429・つながらない・メールの送り手の誤りなら、記録を「送れなかった」にして true を返す（仕事がやり直す）。
  *   4xx（URL が古い・消した）は、やり直しても届かないので「送れなかった」のまま。どちらでも、注文などの店の操作は止めない
+ * - ほかの App が宣言した通知の種類（ADR 0115）は、宣言の固定の件名と件数（宣言の数え方で送る時に数える）と管理画面の App の画面へのリンクだけを送る。
+ *   宣言した App を止めていれば送らない（核の ShopNoticeRequests::usable）
  */
 final class ShopNotices
 {
@@ -43,7 +48,16 @@ final class ShopNotices
     public function __construct(
         private readonly PluginStates $states,
         private readonly ShopNotifySettings $settings,
+        private readonly ShopNoticeRequests $requests,
     ) {}
+
+    /**
+     * 送れる種類か（決まった 4 つか、入っている App が宣言した種類）
+     */
+    public function knows(string $kind): bool
+    {
+        return in_array($kind, self::KINDS, true) || self::appKind($kind) !== null;
+    }
 
     /**
      * 知らせる。やり直すと届くかもしれない失敗があれば true
@@ -52,13 +66,14 @@ final class ShopNotices
      */
     public function deliver(string $kind, ?string $subject, string $dedupeKey, ?array $only = null): bool
     {
-        if (! in_array($kind, self::KINDS, true)) {
+        if (! $this->knows($kind)) {
             return false;
         }
 
-        // 送る前に使うのをやめた・切り替えを切った: 先に作った行（試しの知らせ）は「送らなかった」にする。
+        // 送る前に使うのをやめた・切り替えを切った・宣言した App を止めた: 先に作った行（試しの知らせ）は「送らなかった」にする。
         // デモの店（ADR 0086）では外へ送らない（使うにできないが、念のため送る口でも止める）
-        if (DemoShop::active() || ! $this->states->enabled(ShopNotifySettings::PLUGIN) || ! $this->settings->wants($kind)) {
+        if (DemoShop::active() || ! $this->states->enabled(ShopNotifySettings::PLUGIN) || ! $this->settings->wants($kind)
+            || (self::appKind($kind) !== null && ! $this->requests->usable($kind))) {
             self::skip($kind, $dedupeKey, [], 'not_used');
 
             return false;
@@ -133,6 +148,18 @@ final class ShopNotices
 
         if ($kind === 'test') {
             return ['link' => $admin];
+        }
+
+        // ほかの App が宣言した種類: 宣言の固定の文と件数と App の画面へのリンクだけ（出来事の中身は読まない・載せない）
+        $declared = self::appKind($kind);
+
+        if ($declared !== null) {
+            return [
+                'subject' => $declared->subject,
+                'count_label' => $declared->countLabel,
+                'count' => $declared->count(),
+                'link' => "{$admin}/apps/".rawurlencode($declared->plugin),
+            ];
         }
 
         if ($subject === null) {
@@ -214,15 +241,31 @@ final class ShopNotices
                     $link((string) ($facts['link'] ?? ''), '管理画面で商品を見る'),
                 ],
             ],
-            default => [
+            'test' => [
                 'テストのお知らせです',
                 ['EC-SUGAR の App「店への知らせ」から、テストで送りました。このお知らせが届いていれば、設定は正しくできています。', $link((string) ($facts['link'] ?? ''), '管理画面を開く')],
+            ],
+            // ほかの App が宣言した種類（ADR 0115）: 宣言の件名・件数・App の画面へのリンクだけ
+            default => [
+                $e((string) ($facts['subject'] ?? '通知があります')),
+                [
+                    ...(is_string($facts['count_label'] ?? null) && is_int($facts['count'] ?? null) ? [$e($facts['count_label']).': '.$facts['count'].' 件'] : []),
+                    $link((string) ($facts['link'] ?? ''), '管理画面で見る'),
+                ],
             ],
         };
 
         $shop = MailHeaderText::line($shopName);
 
         return ['subject' => '['.$e($shop).'] '.$subject, 'lines' => $lines];
+    }
+
+    /**
+     * 入っている App が宣言した通知の種類（決まった 4 つは null）
+     */
+    private static function appKind(string $kind): ?ShopNoticeKind
+    {
+        return in_array($kind, self::KINDS, true) ? null : (app(PluginRegistry::class)->shopNoticeKinds()[$kind] ?? null);
     }
 
     /**

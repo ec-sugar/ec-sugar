@@ -166,6 +166,6 @@ test('オーナーでないメンバーには、サンプルの帯の文だけ�
 
     const banner = page.getByTestId('samples-banner');
     await expect(banner).toContainText('サンプルの商品が 8 点あります。');
-    await expect(banner.getByTestId('samples-owner-only')).toHaveText('削除できるのはオーナーだけです。');
+    await expect(banner.getByTestId('samples-owner-only')).toHaveText('削除できるのは店のオーナーだけです。');
     await expect(page.getByTestId('remove-samples')).toHaveCount(0);
 });

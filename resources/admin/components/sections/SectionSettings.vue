@@ -7,7 +7,7 @@ import SectionEditor from './SectionEditor.vue';
 import SectionField from './SectionField.vue';
 
 // 選んだセクションの設定（ADR 0039 区切り 2。編集の画面の右）。見た目のパターンの選び直し・ショップに出す・欄・繰り返しの組（SectionEditor）。
-// ブロックを選んでいるときは、そのブロックの欄だけ。誤りの道筋はページの API の形（sections.{何番目}.values.heading など）
+// ブロックを選んでいるときは、そのブロックの欄だけ。誤りの道筋はページの API の形（sections.{何番目}.values.heading など。index は送る並びの何番目か）
 const section = defineModel({ type: Object, required: true });
 const props = defineProps({
     spec: { type: Object, required: true },
@@ -17,6 +17,8 @@ const props = defineProps({
     errors: { type: Object, required: true },
     context: { type: Object, required: true },
     disabled: { type: Boolean, default: false },
+    // 誤りの道筋の頭（自由なページの編集の画面の「全部の画面」の枠のセクションは layout）
+    base: { type: String, default: 'sections' },
 });
 const emit = defineEmits(['uploaded']);
 
@@ -32,7 +34,7 @@ const blockSpec = computed(() => (props.block === null ? null : props.spec.block
                 :key="key"
                 v-model="section.blocks[block].values[key]"
                 :spec="field"
-                :path="`sections.${index}.blocks.${block}.values.${key}`"
+                :path="`${base}.${index}.blocks.${block}.values.${key}`"
                 :errors="errors"
                 :context="context"
                 :disabled="disabled"
@@ -47,7 +49,7 @@ const blockSpec = computed(() => (props.block === null ? null : props.spec.block
             <ChoicePills v-if="!disabled" v-model="section.pattern" :options="patterns" :legend="`${spec.label}の見た目のパターン`" test-prefix="pattern" />
             <AppText v-else size="sm">{{ spec.patterns[section.pattern] }}</AppText>
         </div>
-        <SectionEditor v-model="section" :name="String(index)" :spec="spec" :errors="errors" :context="context" :disabled="disabled" narrow @uploaded="emit('uploaded', $event)" />
+        <SectionEditor v-model="section" :name="String(index)" :base="base" :spec="spec" :errors="errors" :context="context" :disabled="disabled" narrow @uploaded="emit('uploaded', $event)" />
         <AppText size="xs" tone="soft">空欄の項目はショップに表示されません（見出しが空欄のときは、テーマが店の名前などを表示します）。</AppText>
     </div>
 </template>

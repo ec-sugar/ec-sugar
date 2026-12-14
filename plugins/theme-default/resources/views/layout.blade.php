@@ -6,9 +6,11 @@
     {{-- 題・説明・canonical・OGP・構造化データは核の部品が出す（ADR 0061）。中はテーマの題で、検索に載せない画面（カート・注文など）で使う --}}
     <x-storefront::seo :seo="$seo">@yield('title', $shop->name)</x-storefront::seo>
     @yield('head')
-    @vite([$theme->stylesheet, $storefrontScript])
+    @vite([...$theme->stylesheets(), $storefrontScript])
     {{-- 店が選んだ色（核の部品。テーマの CSS の後に読む。ADR 0097） --}}
     <x-storefront::theme-style />
+    {{-- ページの移り変わり（核の部品。ふつうの画面でだけ CSS を読む。個人情報の画面・強さ none では何も出さない） --}}
+    <x-storefront::page-transition />
 </head>
 <body>
     {{-- デモの店の帯（核の部品。デモの店でだけ描く。ADR 0086） --}}
@@ -20,41 +22,14 @@
         <p class="bg-ink px-4 py-2 text-center text-xs tracking-[0.06em] text-on-accent" data-test="announcement">{{ $announcement['text'] }}</p>
     @endif
 
-    <header class="mx-auto flex max-w-[1200px] flex-col gap-3 px-4 pt-5 sm:px-6">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-            <a href="{{ route('storefront.home') }}" class="flex items-center gap-3 text-ink hover:text-ink">
-                @include('theme-default::partials.cube', ['tone' => 'mark', 'size' => 34])
-                <span class="font-display text-xl font-medium tracking-[0.12em] sm:text-2xl sm:tracking-[0.16em]">{{ $shop->name }}</span>
-            </a>
-            {{-- スマホではロゴとカートを 1 行目、検索を 2 行目に --}}
-            <form action="{{ route('storefront.products') }}" method="get" role="search" class="order-last flex h-11 basis-full items-center rounded-full border border-line pr-1 pl-4 sm:order-none sm:max-w-[260px] sm:flex-[1_1_200px]">
-                <label for="header-search" class="sr-only">商品を探す</label>
-                <input id="header-search" type="search" name="q" maxlength="100" placeholder="商品を探す" class="h-full min-w-0 flex-1 bg-transparent text-[13px] text-ink placeholder:text-ink-soft focus:outline-none">
-                <button type="submit" class="flex size-9 items-center justify-center rounded-full text-ink" aria-label="探す">@include('theme-default::partials.icon', ['name' => 'search'])</button>
-            </form>
-            {{-- スマホでもロゴと同じ 1 行に収める（カートは絵柄と数だけ。読み上げの名前は aria-label に残す） --}}
-            <div class="flex shrink-0 items-center justify-end gap-1 sm:flex-[1_1_200px]">
-                {{-- 会員の入口（テーマ API 2 の $account。ログイン中はマイページ、ほかはログイン）。狭い画面では絵柄だけにし、文字は読み上げに残す --}}
-                <a href="{{ $account->url }}" class="inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-full px-2.5 text-[13px] text-ink hover:text-ink sm:px-3.5" @if ($account->current) aria-current="page" @endif data-test="account-link">
-                    @include('theme-default::partials.icon', ['name' => 'account'])
-                    <span class="sr-only sm:not-sr-only">{{ $account->label }}</span>
-                </a>
-                <a href="{{ route('storefront.cart') }}" class="inline-flex h-11 items-center gap-2 rounded-full bg-photo px-3.5 text-[13px] text-ink hover:text-ink sm:px-4.5" aria-label="カート（{{ $cartCount }} 点）" data-test="cart-link" data-cart-link>
-                    @include('theme-default::partials.icon', ['name' => 'bag'])
-                    <span class="hidden sm:inline">カート</span>
-                    <span class="tabular flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1.5 text-[11px] text-on-accent {{ $cartCount > 0 ? '' : 'hidden' }}" aria-hidden="true" data-test="cart-count" data-cart-count>{{ $cartCount }}</span>
-                </a>
-            </div>
-        </div>
-        <nav aria-label="店内の案内" class="flex flex-wrap justify-center gap-x-7 text-[13px] font-medium">
-            <a href="{{ route('storefront.products') }}" class="inline-flex min-h-11 items-center">すべての商品</a>
-            {{-- 店の人が作った自由なページのうち、メニューに載せるもの（テーマ API 2 の $navPages。ADR 0039 区切り 3） --}}
-            @foreach ($navPages as $link)
-                <a href="{{ $link->url }}" class="inline-flex min-h-11 items-center" @if ($link->current) aria-current="page" @endif data-test="nav-page">{{ $link->title }}</a>
-            @endforeach
-            <a href="{{ route('storefront.orders.lookup') }}" class="inline-flex min-h-11 items-center">ご注文の確認</a>
-        </nav>
-    </header>
+    {{-- ヘッダー（セクション header。外枠が $sections から読むので sections/ に部品を置かない）。店の人が隠した・外したときは今までの形。
+         セクションの属性（data-section）は付けない（フッターと同じ。どの画面にも出るので、自由なページのプレビューにトップのセクションが混ざる） --}}
+    @include('theme-default::partials.header', [
+        'pattern' => $sections->get('header')?->pattern ?? 'default',
+        'showSearch' => $sections->get('header')?->offsetGet('search') !== 'hide',
+        'showAccount' => $sections->get('header')?->offsetGet('account') !== 'hide',
+        'menu' => array_values(array_filter($sections->get('header')->items ?? [], static fn (array $item): bool => $item['label'] !== null && $item['url'] !== null)),
+    ])
 
     <main id="main" class="mx-auto flex max-w-[1200px] flex-col px-4 pb-24 sm:px-6 @yield('main-class', 'gap-10 pt-10')">
         @yield('content')

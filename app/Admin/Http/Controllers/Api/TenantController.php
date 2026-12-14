@@ -60,6 +60,8 @@ final class TenantController
                 // 管理画面から店頭を開くリンク
                 // この運営のこの店での段階（画面のボタンの出し分けのため。守るのはサーバー）
                 'level' => $access->levelFor($operator, (string) $tenant->getTenantKey()),
+                // この店の店のオーナーか（ADR 0116。店の名前・サンプルの片付け・App のデータを消す・店のメンバーのボタンの出し分け。守るのはサーバー）
+                'shop_owner' => $access->ownsShop($operator, (string) $tenant->getTenantKey()),
                 'storefront_url' => ($first = ($domains->get((string) $tenant->getTenantKey()) ?? collect())->first()) === null ? null : StorefrontUrls::base((string) $first->domain).'/',
                 'created_at' => $tenant->getAttribute('created_at')?->toIso8601String(),
             ])->values(),
@@ -75,7 +77,9 @@ final class TenantController
         $tenant = Tenant::current();
 
         return response()->json([
-            'tenant' => ['id' => $tenant->getTenantKey(), 'name' => $tenant->getAttribute('name'), 'storefront_url' => StorefrontUrls::of($tenant), 'level' => $request->attributes->get(EnterTenant::LEVEL)],
+            'tenant' => ['id' => $tenant->getTenantKey(), 'name' => $tenant->getAttribute('name'), 'storefront_url' => StorefrontUrls::of($tenant), 'level' => $request->attributes->get(EnterTenant::LEVEL),
+                // この店の店のオーナーか（ADR 0116。一覧の 100 件より後の店でも、画面のボタンを出し分けられるように）
+                'shop_owner' => self::ownsShop($request)],
             // 返金が要る支払い（二重に払われた・取り消した注文に届いた）。概要で知らせる
             'stray_payments' => StrayPayment::query()->where('status', 'pending')->orderBy('created_at')->limit(20)->get(['id', 'transaction_id', 'reason', 'amount'])
                 ->map(static fn (StrayPayment $stray): array => ['id' => $stray->id, 'transaction_id' => $stray->transaction_id, 'reason' => $stray->reason, 'amount' => $stray->amount])->values(),
@@ -107,5 +111,12 @@ final class TenantController
         $result = $events->verify();
 
         return response()->json(['checked' => $result->checked, 'intact' => $result->intact(), 'broken_at' => $result->brokenAt]);
+    }
+
+    private static function ownsShop(Request $request): bool
+    {
+        $operator = $request->user('operator');
+
+        return $operator instanceof Operator && app(OperatorAccess::class)->ownsShop($operator, (string) tenant()?->getTenantKey());
     }
 }

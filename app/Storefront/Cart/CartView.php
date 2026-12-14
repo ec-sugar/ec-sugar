@@ -35,7 +35,7 @@ final readonly class CartView
     /**
      * lineTotalLabel は行の小計の見せ方（「¥7,660」。Money::format の形。テーマは金額を自分で整えない）
      *
-     * @param  list<array{card: ListingCard|null, title: string, quantity: int, maxQuantity: int, lineTotal: int, lineTotalLabel: string, purchasable: bool, notice: string|null, listingId: string, lineId: string, taxRateBp: int, digital?: bool, inPerson?: bool}>  $lines
+     * @param  list<array{card: ListingCard|null, title: string, quantity: int, maxQuantity: int, lineTotal: int, lineTotalLabel: string, purchasable: bool, notice: string|null, listingId: string, lineId: string, taxRateBp: int, digital?: bool, inPerson?: bool, memberPriced?: bool, variantId?: string}>  $lines
      * @param  array<int, int>  $taxAmounts  税率（basis point）=> 額（税込み）
      * @param  list<string>  $discountKeys  値引きの対象の行（カートの行の ID）
      * @param  list<array{kind: string, title: string, amount: int}>  $charges  App の料金の行（ADR 0078）

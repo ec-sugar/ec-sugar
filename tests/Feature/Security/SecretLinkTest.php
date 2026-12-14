@@ -153,35 +153,21 @@ final class SecretLinkTest extends TestCase
         $this->assertSame(404, $this->send('GET', $path)->status());
     }
 
-    public function test_links_signed_before_the_shop_id_was_added_are_accepted_only_on_the_old_routes_and_only_for_a_while(): void
+    public function test_links_signed_without_the_shop_id_are_refused_even_on_the_old_routes(): void
     {
-        $route = app(Router::class)->getRoutes()->getByName('storefront.orders.show');
-        $this->assertInstanceOf(LaravelRoute::class, $route);
-        $valid = fn (string $path): bool => $this->inside('sla', static function () use ($path, $route): bool {
-            $request = Request::create($path);
-            $request->setRouteResolver(static fn () => $route);
+        // 前に送った形（店の ID なし・期限 30 日）は 2026-12-08 まで、ご注文の確認と贈り物の注文でだけ受けていた。今はどこでも通さない
+        foreach (['storefront.orders.show', 'storefront.plugin.gift.order', 'storefront.plugin.reviews.order'] as $name) {
+            $route = app(Router::class)->getRoutes()->getByName($name);
+            $this->assertInstanceOf(LaravelRoute::class, $route, $name);
+            $legacy = URL::temporarySignedRoute($name, now()->addDays(30), ['orderId' => strtoupper((string) Str::ulid())], absolute: false);
 
-            return SecretLinks::valid($request);
-        });
+            $this->assertFalse($this->inside('sla', static function () use ($legacy, $route): bool {
+                $request = Request::create($legacy);
+                $request->setRouteResolver(static fn () => $route);
 
-        // 前に送った形（店の ID なし・期限 30 日）
-        $this->travelTo('2026-11-20 12:00:00');
-        $legacy = URL::temporarySignedRoute('storefront.orders.show', now()->addDays(30), ['orderId' => strtoupper((string) Str::ulid())], absolute: false);
-        $this->assertTrue($valid($legacy));
-
-        // 同じ形でも、前のリンクを受ける経路でなければ通さない
-        $review = app(Router::class)->getRoutes()->getByName('storefront.plugin.reviews.order');
-        $this->assertInstanceOf(LaravelRoute::class, $review);
-        $this->assertFalse($this->inside('sla', static function () use ($review): bool {
-            $request = Request::create(URL::temporarySignedRoute('storefront.plugin.reviews.order', now()->addDay(), ['orderId' => strtoupper((string) Str::ulid())], absolute: false));
-            $request->setRouteResolver(static fn () => $review);
-
-            return SecretLinks::valid($request);
-        }));
-
-        // 前に送ったリンクが切れた後（期限の中のリンクでも）は通さない
-        $this->travelTo('2026-12-08 00:00:01');
-        $this->assertFalse($valid($legacy));
+                return SecretLinks::valid($request);
+            }), $name);
+        }
     }
 
     public function test_signing_needs_a_declared_route_a_short_expiry_and_a_shop(): void

@@ -21,15 +21,8 @@
         </nav>
 
         <div class="grid grid-cols-1 gap-10 lg:grid-cols-[1.4fr_1fr] lg:gap-16">
-            <div class="flex flex-col gap-4" data-test="product-photos">
-                @forelse ($product->photos as $photo)
-                    <img src="{{ $photo->url('large') }}" srcset="{{ $photo->srcset() }}" sizes="(min-width: 1024px) 55vw, 100vw"
-                         width="{{ $photo->width }}" height="{{ $photo->height }}" alt="{{ $photo->alt }}"
-                         @if ($loop->first) fetchpriority="high" data-variant-photo @else loading="lazy" @endif decoding="async" class="w-full rounded-2xl bg-photo">
-                @empty
-                    <div class="flex aspect-[4/5] items-center justify-center bg-photo text-[13px] text-ink-soft"><span aria-hidden="true">写真なし</span></div>
-                @endforelse
-            </div>
+            {{-- 写真は核の部品（スマホの幅はスライダー、パソコンの幅は縦に並べる。見た目は theme.css の変数） --}}
+            <x-storefront::photo-slider :photos="$product->photos" :title="$product->card->title" sizes="(min-width: 1024px) 55vw, 100vw" wide="stack" data-test="product-photos" />
 
             <div class="flex flex-col gap-6 lg:sticky lg:top-8 lg:self-start">
                 <div class="flex flex-col gap-3">
@@ -37,7 +30,7 @@
                     @if ($product->card->summary)
                         <p class="text-sm text-ink-soft" data-test="product-summary">{{ $product->card->summary }}</p>
                     @endif
-                    <p class="tabular text-xl" data-test="product-price"><span data-variant-price>{{ $product->card->priceLabel() }}</span> <span class="text-xs text-ink-soft">税込</span></p>
+                    <p class="tabular text-xl" data-test="product-price"><span data-variant-price>{{ $product->card->priceLabel() }}</span>@unless ($product->card->priceHidden) <span class="text-xs text-ink-soft">税込</span>@endunless</p>
                     {{-- この商品に今使える自動の割引の名前（核の部品。無ければ何も出さない。ADR 0065） --}}
                     <x-storefront::product-discounts :names="$productDiscounts ?? []" />
                     <x-storefront::product-points :points="$productPoints ?? null" />
@@ -57,7 +50,10 @@
                     </p>
                 </div>
 
-                @if ($product->maxQuantity > 0)
+                @if ($product->card->priceHidden)
+                    {{-- 値段を隠す相手（店まるごと卸の店。ADR 0114）には、カートのボタンの代わりに案内（核の部品） --}}
+                    <x-storefront::price-gate :product="$product" />
+                @elseif ($product->maxQuantity > 0)
                     <form method="post" action="{{ route('storefront.cart.add') }}" class="flex flex-col gap-3" data-cart-form data-cart-page="{{ route('storefront.cart') }}">
                         @csrf
                         <input type="hidden" name="listing_id" value="{{ $product->card->id }}">

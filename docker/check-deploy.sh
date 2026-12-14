@@ -1427,6 +1427,43 @@ FAKE_FRONT=caddy
 [ -z "$(ec_admin_ips_problem '192.168.0.0/24')" ] && ok "Caddy の形では LAN の範囲（ステージング）を受ける" || ng "Caddy の形で LAN の範囲を断った"
 [ -n "$(ec_admin_ips_problem '0.0.0.0/0')" ] && ok "Caddy の形でも 0.0.0.0/0 は断る" || ng "Caddy の形で 0.0.0.0/0 を受けた"
 grep -q '\[ \$# -eq 1 \]' deploy/ec-sugar && ok "admin-ips は余分な引数を断る" || ng "admin-ips が余分な引数を見ていない"
+# 管理画面の入口の形を替える（ADR 0119）。決まった 2 つの値だけを答えと env に書き、app だけを作り直す
+printf 'ADMIN_ALLOWED_IPS=192.0.2.1/32\n' > "$EC_ANSWERS"
+printf 'ADMIN_ALLOWED_IPS=192.0.2.1/32\nAPP_KEY=base64:keep\n' > "$EC_ENV_FILE"
+rm -f "$work/dc12.args"
+if ec_set_entrance open 2> /dev/null; then ok "入口: open なら 0"; else ng "入口: open なのに 0 でない"; fi
+[ "$(ec_kv_get "$EC_ANSWERS" ADMIN_ENTRANCE)" = open ] && [ "$(ec_kv_get "$EC_ENV_FILE" ADMIN_ENTRANCE)" = open ] && grep -qx 'APP_KEY=base64:keep' "$EC_ENV_FILE" &&
+    grep -qx 'ADMIN_ALLOWED_IPS=192.0.2.1/32' "$EC_ENV_FILE" && ok "入口: 答えと env に書き、ほかの行は変えない" || ng "入口: 書き方が違う"
+[ "$(cat "$work/dc12.args" 2> /dev/null)" = "up -d --no-deps --force-recreate app" ] && ok "入口: app だけを作り直す" || ng "入口: 作り直し方が違う（$(cat "$work/dc12.args" 2> /dev/null)）"
+rm -f "$work/dc12.args"
+for bad in '' 'OPEN' 'true' 'open ' $'open\nEVIL=1' 'closed'; do
+    if ec_set_entrance "$bad" 2> /dev/null; then ng "入口: 決まった値でないもの（$(printf '%q' "$bad")）を受けた"; fi
+done
+[ "$(ec_kv_get "$EC_ENV_FILE" ADMIN_ENTRANCE)" = open ] && [ ! -e "$work/dc12.args" ] && ! grep -q 'EVIL' "$EC_ENV_FILE" && ok "入口: 決まった値でなければ書かず、作り直さない" || ng "入口: 決まった値でないものを書いたか作り直した"
+if ec_set_entrance restricted 2> /dev/null && [ "$(ec_kv_get "$EC_ENV_FILE" ADMIN_ENTRANCE)" = restricted ]; then ok "入口: restricted に戻せる"; else ng "入口: restricted に戻せない"; fi
+# 設定に書く部品: 書けなければ 1 を返し、元のファイルを変えない・仮のファイルを残さない（書けていないのに書いたことにしない）
+printf 'KEEP=1\n' > "$work/kv12.env"
+: > "$work/kv12.notdir"
+if ec_kv_set "$work/kv12.notdir/x.env" K v 2> /dev/null; then ng "設定に書く: 書けない所なのに 0"; else ok "設定に書く: 書けなければ 1 を返す"; fi
+saved_env12="$EC_ENV_FILE"
+EC_ENV_FILE="$work/kv12.notdir/x.env"
+if ec_env_set K v 2> /dev/null; then ng "設定に書く: ec_env_set が失敗を返さない"; else ok "設定に書く: ec_env_set も失敗を返す"; fi
+EC_ENV_FILE="$saved_env12"
+ec_kv_set "$work/kv12.env" K v && [ "$(cat "$work/kv12.env")" = "$(printf 'KEEP=1\nK=v')" ] && ! ls "$work"/.kv12.env.tmp.* > /dev/null 2>&1 &&
+    ok "設定に書く: 書ける時は足して 0、仮のファイルを残さない" || ng "設定に書く: 書き方が違う"
+grep -q '^EC_ANSWER_KEYS=.* ADMIN_ENTRANCE[ "]' deploy/install.sh && grep -q 'open) ec_env_set ADMIN_ENTRANCE open ;;' deploy/install.sh &&
+    ok "入口: インストーラーが答えの ADMIN_ENTRANCE を読み、決まった値だけ env に書く" || ng "入口: インストーラーが答えの ADMIN_ENTRANCE を読まない"
+# env に書けなかった時は、替えたことにしない・作り直さない（読み直して確かめる）
+eval "$(declare -f ec_env_set | sed '1s/ec_env_set/ec_env_set_saved12/')"
+ec_env_set() { return 0; }
+rm -f "$work/dc12.args"
+if ec_set_entrance open 2> /dev/null; then ng "入口: env に書けていないのに 0"; else
+    [ ! -e "$work/dc12.args" ] && ok "入口: env に書けなければ失敗で返し、作り直さない" || ng "入口: env に書けていないのに作り直した"
+fi
+eval "$(declare -f ec_env_set_saved12 | sed '1s/ec_env_set_saved12/ec_env_set/')"
+unset -f ec_env_set_saved12
+rm -f "$work/dc12.args"
+grep -q 'entrance) cmd_entrance' deploy/ec-sugar && ok "ec-sugar entrance がある" || ng "ec-sugar に entrance が無い"
 unset -f ec_front
 EC_ANSWERS="$saved_answers12"
 unset -f ec_dc

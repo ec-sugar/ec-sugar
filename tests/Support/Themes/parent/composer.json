@@ -1,0 +1,5 @@
+{
+    "name": "ec-sugar-test/theme-parent",
+    "description": "テスト用の親テーマ。親のバージョンの範囲を確かめるため、version を持つ",
+    "version": "1.2.0"
+}

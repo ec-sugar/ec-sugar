@@ -46,6 +46,9 @@ final class AdminServiceProvider extends ServiceProvider
 
         // ログイン・登録・再確認の試行回数。接続元ごとに 1 分 10 回（総当たりと挑戦の乱発を抑える）。IPv6 は /64 にまとめて数える（第 2 回）
         RateLimiter::for('admin-auth', static fn (Request $request): Limit => Limit::perMinute(10)->by('admin-auth|'.ClientSource::of($request->ip())));
+        // 店の申し込み（ADR 0118）。誰でも届く入口。接続元ごとに 1 分 10 回（様子を聞く口は画面が数秒ごとに聞くので 1 分 30 回）
+        RateLimiter::for('admin-signup', static fn (Request $request): Limit => Limit::perMinute(10)->by('admin-signup|'.ClientSource::of($request->ip())));
+        RateLimiter::for('admin-signup-status', static fn (Request $request): Limit => Limit::perMinute(30)->by('admin-signup-status|'.ClientSource::of($request->ip())));
         // 写真のアップロード（作り直しが重い）。運営ごとに 1 分 30 枚まで
         RateLimiter::for('admin-uploads', static fn (Request $request): Limit => Limit::perMinute(30)->by('admin-uploads|'.($request->user('operator')?->getAuthIdentifier() ?? $request->ip())));
         // AI エージェントの OAuth（ADR 0101）。接続元の制限の外の受け口で、クラウドのクライアントは多くの人が同じ出口から来るので、ゆるめの大枠だけ

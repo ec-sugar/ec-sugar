@@ -98,7 +98,7 @@ final class ShopNotifyAdminPage implements AdminFormHandler, AdminPageHandler
         $rows = $query->orderByDesc('created_at')->orderByDesc('id')->forPage($page, $perPage)->get();
 
         return new AdminRows($rows->map(static fn (ShopNotice $n): AdminRow => new AdminRow($n->id, [
-            'kind' => self::KINDS[$n->kind] ?? $n->kind,
+            'kind' => self::kindLabel($n),
             'channel' => self::CHANNELS[$n->channel] ?? $n->channel,
             'status' => self::STATUSES[$n->status] ?? self::STATUSES['pending'],
             'created' => $n->created_at,
@@ -116,7 +116,7 @@ final class ShopNotifyAdminPage implements AdminFormHandler, AdminPageHandler
 
         $facts = $notice->facts;
         $out = [
-            new AdminFact('通知', CellType::Text, self::KINDS[$notice->kind] ?? $notice->kind),
+            new AdminFact('通知', CellType::Text, self::kindLabel($notice)),
             new AdminFact('通知先', CellType::Text, self::CHANNELS[$notice->channel] ?? $notice->channel),
             new AdminFact('状態', CellType::Status, self::STATUSES[$notice->status] ?? self::STATUSES['pending']),
             new AdminFact('送れなかった理由', CellType::Text, $notice->error === null ? null : (self::ERRORS[$notice->error] ?? "通知先に拒否されました（{$notice->error}）")),
@@ -136,7 +136,20 @@ final class ShopNotifyAdminPage implements AdminFormHandler, AdminPageHandler
             $out[] = new AdminFact('注文できる在庫（知らせた時）', CellType::Number, (int) ($facts['available'] ?? 0));
         }
 
-        return new AdminRecord((self::KINDS[$notice->kind] ?? '通知').'（'.(self::CHANNELS[$notice->channel] ?? '').'）', $out);
+        // ほかの App が宣言した種類（ADR 0115）: 送った時の件数だけ
+        if (is_int($facts['count'] ?? null) && is_string($facts['count_label'] ?? null)) {
+            $out[] = new AdminFact(self::cut($facts['count_label']).'（通知した時）', CellType::Number, $facts['count']);
+        }
+
+        return new AdminRecord(self::kindLabel($notice).'（'.(self::CHANNELS[$notice->channel] ?? '').'）', $out);
+    }
+
+    /**
+     * 通知の種類の名前（ほかの App が宣言した種類は、送った時の件名。ADR 0115）
+     */
+    private static function kindLabel(ShopNotice $notice): string
+    {
+        return self::KINDS[$notice->kind] ?? (is_string($notice->facts['subject'] ?? null) ? self::cut($notice->facts['subject']) : '通知');
     }
 
     public function act(string $id, string $action, string $actor): void

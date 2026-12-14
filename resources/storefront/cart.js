@@ -6,6 +6,8 @@
 
 // 同意の帯と核の画面の見た目（ADR 0034）。テーマは $storefrontScript をこの入口のまま読むので、ここから一緒に読ませる
 import './consent.js';
+// 商品の写真のスライダー。商品の詳細の [data-photo-slider] があるときだけ動く（見た目の CSS も一緒に読ませる）
+import './photo-slider.js';
 // 種類（色・サイズ）を選ぶ部品（ADR 0036）。商品の詳細の [data-variant-picker] があるときだけ動く
 import './variants.js';
 // オプション（名入れ・ギフト包装など）の合計を出す部品（ADR 0036）。商品の詳細の [data-addon-fields] があるときだけ動く
@@ -22,6 +24,8 @@ import './live-qr.js';
 import './toggles.js';
 // 核の汎用の区画と自由なページの既定の画面の見た目（ADR 0039 区切り 3）。テーマは $storefrontScript をこの入口のまま読むので、ここから一緒に読ませる
 import './sections.css';
+// 購入まわりの核の画面（カート・注文の入力と確認・ご注文の状況・特商法の表記）と入力欄の見た目（ADR 0028 の 4）。テーマが画面を持てば使われない
+import './purchase.css';
 // 引き出しを横から滑らせる動き（Motion の小さい版。ブラウザの Web Animations＝要素を動かす標準の仕組み だけを使い、eval も HTML の差し込みもしない。ADR 0037）
 import { animate } from 'motion/mini';
 // ショップの動き。強さはテーマの theme.json の motion、動きを減らす設定では動かさない。カートの数と値が変わった時に使う

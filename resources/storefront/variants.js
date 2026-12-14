@@ -2,7 +2,7 @@
 // 核の Blade の部品（<x-storefront::variant-picker>）が出す select（JavaScript が無くても選べる形）を、軸ごとの選び方に作り替える。
 // - 外枠 [data-variant-picker] の data-variants（JSON）に軸と種類がある。外枠に data-variant-style="select" があれば軸ごとに select、無ければボタン
 // - 選んだ種類を元の select（name="variant_id"）に入れて、フォームはそのまま送る（入れ替えたら select に change を送る）
-// - ページの [data-variant-price]（価格）・[data-variant-availability]（在庫の知らせ。売り切れなら data-sold-out）・img[data-variant-photo]（写真）と、
+// - ページの [data-variant-price]（価格）・[data-variant-availability]（在庫の知らせ。売り切れなら data-sold-out）・img[data-variant-photo]（写真。写真のスライダーの中なら、その写真へ送る）と、
 //   フォームの数の上限と「カートに入れる」を、選んだ種類に合わせる
 // - 無い組み合わせのボタンには data-unavailable、売り切れの組み合わせには data-sold-out を付ける（見た目はテーマが印から CSS で決める）
 //
@@ -11,6 +11,8 @@
 
 // 価格が変わった・写真を入れ替えた時の動き（強さはテーマが決め、動きを減らす設定では動かさない）
 import { photoChanged, setText } from './motion.js';
+// 写真のスライダー。種類の写真が替わったら、その写真（1 枚目）へ送る
+import { showPhoto } from './photo-slider.js';
 
 const SOLD_OUT = 'sold_out';
 
@@ -158,8 +160,11 @@ function wirePicker(picker) {
             value === null || value === undefined ? photo.removeAttribute(name) : photo.setAttribute(name, String(value));
         }
 
-        // 写真が替わった時だけ、新しい写真を薄い所から出す
-        changed && ready && photoChanged(photo);
+        // 写真が替わった時だけ、新しい写真を薄い所から出し、スライダーで別の写真を見ていたらその写真へ送る
+        if (changed && ready) {
+            photoChanged(photo);
+            showPhoto(photo);
+        }
     }
 
     function render() {

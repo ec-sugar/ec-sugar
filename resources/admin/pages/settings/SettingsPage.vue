@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { crumbsFor, titleOf, visibleSettingsSections } from '../../navigation.js';
+import { isShopOwner } from '../../access.js';
 import { canInTenant, tenantName } from '../../tenants.js';
 import AppPanel from '../../components/ui/AppPanel.vue';
 import LinkList from '../../components/ui/LinkList.vue';
@@ -10,7 +11,7 @@ import PageHeader from '../../components/ui/PageHeader.vue';
 const props = defineProps({ tenant: { type: String, required: true } });
 
 const crumbs = computed(() => crumbsFor('settings', props.tenant, tenantName(props.tenant)));
-const sections = computed(() => visibleSettingsSections((level) => canInTenant(props.tenant, level)).map((section) => ({
+const sections = computed(() => visibleSettingsSections((level) => canInTenant(props.tenant, level), isShopOwner(props.tenant)).map((section) => ({
     ...section,
     items: section.items.map((item) => ({
         ...item,
